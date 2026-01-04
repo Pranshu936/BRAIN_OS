@@ -1,9 +1,9 @@
-export {};
+export { };
 
 declare global {
   interface Window {
     electronAPI: {
-      getDesktopFiles: () => Promise<string[] | null>;
+      getDesktopFiles: () => Promise<{ title: string; path: string; content: string }[] | null>;
     };
   }
 }

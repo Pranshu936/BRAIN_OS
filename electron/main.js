@@ -32,6 +32,30 @@ ipcMain.handle("get-desktop-files", async () => {
 
   if (canceled) return null;
 
+  /* New logic: filter text files and read content */
+  const TEXT_EXTENSIONS = new Set([
+    ".txt",
+    ".md",
+    ".py",
+    ".js",
+    ".ts",
+    ".tsx",
+    ".jsx",
+    ".java",
+    ".c",
+    ".cpp",
+    ".h",
+    ".hpp",
+    ".html",
+    ".css",
+    ".json",
+    ".xml",
+    ".yml",
+    ".yaml",
+    ".sh",
+    ".bat",
+  ]);
+
   const results = [];
   const stack = [filePaths[0]];
   const visited = new Set();
@@ -53,10 +77,20 @@ ipcMain.handle("get-desktop-files", async () => {
 
       if (entry.isDirectory()) {
         stack.push(fullPath);
-      }
-
-      if (entry.isFile()) {
-        results.push(fullPath);
+      } else if (entry.isFile()) {
+        const ext = path.extname(entry.name).toLowerCase();
+        if (TEXT_EXTENSIONS.has(ext)) {
+          try {
+            const content = fs.readFileSync(fullPath, "utf-8");
+            results.push({
+              title: entry.name,
+              path: fullPath,
+              content: content,
+            });
+          } catch (err) {
+            console.error(`Failed to read ${fullPath}:`, err);
+          }
+        }
       }
     }
   }

@@ -8,7 +8,7 @@
     "dev": "next dev",
     "build": "next build",
     "electron": "wait-on http://localhost:3000 && electron .",
-    "start": "concurrently \"npm run dev\" \"npm run electron\""
+    "start": "concurrently \"npm run dev\" \"npm run electron\" \"cd Symentic_Analysis_Pipeline-main && python -m uvicorn main:app --reload\""
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

@@ -45,7 +45,7 @@ const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
     { id: "images", label: "Images", icon: Image, count: 310 },
   ];
 
-  const [files, setFiles] = useState<string[] | null>(null);
+  const [files, setFiles] = useState<{ title: string; path: string; content: string }[] | null>(null);
   const [fileLoading, setFileLoading] = useState<boolean>(false);
   const [open, setOpen] = useState<boolean>(false);
 
@@ -59,7 +59,18 @@ const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
     try {
       const files = await window.electronAPI.getDesktopFiles();
       setFiles(files);
-      console.log("Files", files);
+      console.log("Scraped Files:", files);
+
+      // Send to backend
+      if (files) {
+        await fetch("http://127.0.0.1:8000/insert", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(files),
+        });
+      }
     } catch (error) {
       console.error("Erorr from elctron", error);
     } finally {
