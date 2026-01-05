@@ -7,7 +7,7 @@ from textblob import TextBlob
 from dotenv import load_dotenv
 from pydantic import BaseModel
 from fastapi import HTTPException
-from insert import insert_note
+from insert import insert_note, insert_notes_batch
 import os
 
 class SearchRequest(BaseModel):
@@ -81,11 +81,11 @@ def search(request: SearchRequest):
 @app.post("/insert")
 def insert(notes: List[NoteItem]):
     try:
-        print(notes)
-        for item in notes:
-            insert_note(item.title, item.content, item.path)
+        insert_notes_batch(notes)
         return {"message": "Insertion successful."}
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/")
