@@ -12,111 +12,120 @@ import { Input } from "./ui/input";
 
 export default function ChatInput() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [text, setText] = useState("");
 
   const uploadFiles = async () => {
-    if (!uploadedFile) return;
+    if (!uploadedFile && !text.trim()) return;
 
     const formData = new FormData();
-    formData.append("file", uploadedFile);
 
-    for (const [key, value] of formData.entries()) {
-      console.log(key, value);
+    if (uploadedFile) {
+      formData.append("file", uploadedFile);
     }
 
-    setUploadedFile(null);
+    if (text.trim()) {
+      formData.append("text", text.trim());
+    }
+
+    console.log("data", text);
+
+    try {
+      const res = await fetch(
+        "http://localhost:8000/search",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            query: text,
+            top_k: 5,
+          }),
+        }
+      );
+
+      if (!res.ok) throw new Error("Upload failed");
+
+      const data = await res.json();
+      console.log(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploadedFile(null);
+      setText("");
+    }
   };
 
   return (
     <div className="w-full fixed bottom-0 max-w-4xl mx-auto p-4 space-y-3">
-      {/* FILE PREVIEW POPOVER */}
+      {/* FILE PREVIEW */}
       {uploadedFile && (
-        <div className="flex items-center justify-between rounded-lg border border-[#1F1F22] bg-[#0F0F11] px-4 py-2 shadow-md">
+        <div className="flex items-center justify-between rounded-lg border border-[#1F1F22] bg-[#0F0F11] px-4 py-2">
           <div className="flex items-center gap-3 overflow-hidden">
             <FileText className="h-5 w-5 text-[#00CFD5]" />
-            <div className="flex flex-col overflow-hidden">
-              <span className="truncate text-sm text-[#F4F4F5]">
+            <div className="overflow-hidden">
+              <p className="truncate text-sm text-white">
                 {uploadedFile.name}
-              </span>
-              <span className="text-xs text-[#71717A]">
+              </p>
+              <p className="text-xs text-gray-400">
                 {(uploadedFile.size / 1024).toFixed(1)} KB
-              </span>
+              </p>
             </div>
           </div>
 
-          <button
-            onClick={() => setUploadedFile(null)}
-            className="text-[#71717A] hover:text-red-400 transition"
-          >
-            <X className="h-4 w-4" />
+          <button onClick={() => setUploadedFile(null)}>
+            <X className="h-4 w-4 text-gray-400 hover:text-red-400" />
           </button>
         </div>
       )}
 
-      {/* INPUT CONTAINER */}
-      <div className="relative rounded-xl border border-[#1F1F22] bg-[#121214] p-4 focus-within:border-[#00CFD5]/50 shadow-sm">
+      {/* INPUT */}
+      <div className="rounded-xl border border-[#1F1F22] bg-[#121214] p-4">
         <textarea
-          placeholder="Ask anything or add a new memory..."
-          className="w-full text-[#F4F4F5] placeholder-[#52525B] outline-none resize-none min-h-10 bg-transparent text-sm md:text-base"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              uploadFiles();
+            }
+          }}
+          placeholder="Ask anything..."
           rows={1}
+          className="w-full resize-none bg-transparent text-white outline-none"
         />
 
-        <div className="mt-4 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            {/* FILE */}
-            <label htmlFor="files">
-              <IconButton label="Upload">
-                <Paperclip />
-              </IconButton>
-              <Input
-                id="files"
-                type="file"
-                className="hidden"
-                onChange={(e) =>
-                  setUploadedFile(e.target.files?.[0] || null)
-                }
-              />
-            </label>
-
-            {/* IMAGE */}
-            <label htmlFor="images">
-              <IconButton label="Image">
-                <Image />
-              </IconButton>
-              <Input
-                id="images"
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) =>
-                  setUploadedFile(e.target.files?.[0] || null)
-                }
-              />
-            </label>
-
-            {/* AUDIO */}
-            <label htmlFor="audios">
-              <IconButton label="Voice">
-                <Mic />
-              </IconButton>
-              <Input
-                id="audios"
-                type="file"
-                accept="audio/*"
-                className="hidden"
-                onChange={(e) =>
-                  setUploadedFile(e.target.files?.[0] || null)
-                }
-              />
-            </label>
+        <div className="mt-4 flex justify-between items-center">
+          <div className="flex gap-5">
+            <FileInput
+              id="file"
+              accept="*/*"
+              icon={<Paperclip />}
+              label="Upload"
+              onSelect={setUploadedFile}
+            />
+            <FileInput
+              id="image"
+              accept="image/*"
+              icon={<Image />}
+              label="Image"
+              onSelect={setUploadedFile}
+            />
+            <FileInput
+              id="audio"
+              accept="audio/*"
+              icon={<Mic />}
+              label="Voice"
+              onSelect={setUploadedFile}
+            />
           </div>
 
           <button
             onClick={uploadFiles}
-            disabled={!uploadedFile}
-            className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#F4F4F5] text-[#09090B]
-              hover:bg-[#00CFD5] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            disabled={!uploadedFile && !text.trim()}
+            className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-40"
           >
-            <SendHorizontal className="h-5 w-5 rotate-45deg" />
+            <SendHorizontal className="h-5 w-5 rotate-45" />
           </button>
         </div>
       </div>
@@ -125,22 +134,32 @@ export default function ChatInput() {
 }
 
 /* ------------------ */
-/* Reusable Icon Btn  */
+/* Reusable File Btn  */
 /* ------------------ */
-function IconButton({
-  children,
+function FileInput({
+  id,
+  accept,
+  icon,
   label,
+  onSelect,
 }: {
-  children: React.ReactNode;
+  id: string;
+  accept: string;
+  icon: React.ReactNode;
   label: string;
+  onSelect: (file: File | null) => void;
 }) {
   return (
-    <div className="flex items-center gap-2 cursor-pointer text-[10px] font-bold uppercase tracking-widest text-[#71717A] hover:text-[#F4F4F5] transition-colors group">
-      {React.cloneElement(children as any, {
-        className:
-          "h-4 w-4 text-[#71717A] group-hover:text-[#00CFD5]",
-      })}
+    <label className="cursor-pointer flex items-center gap-2 text-xs text-gray-400 hover:text-white">
+      {icon}
       {label}
-    </div>
+      <Input
+        id={id}
+        type="file"
+        accept={accept}
+        className="hidden"
+        onChange={(e) => onSelect(e.target.files?.[0] || null)}
+      />
+    </label>
   );
 }
