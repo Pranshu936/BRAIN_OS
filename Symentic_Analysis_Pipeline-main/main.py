@@ -39,7 +39,7 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-def search_model(BaseModel):
+class search_model(BaseModel):
     query:str
     top_k:int = 10
 
@@ -70,7 +70,7 @@ def search(request: SearchRequest):
                     "file": row['file_name'],
                     "path": row['path'],
                     "similarity": round(row['similarity'], 3),
-                    "content": row['content']
+                    "summary": row.get("summary", "")
                 })
     
         return {"results": rslt}
