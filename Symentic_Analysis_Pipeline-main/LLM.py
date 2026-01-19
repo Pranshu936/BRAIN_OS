@@ -1,7 +1,6 @@
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import torch
 
-
 MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
 
 print(f"⏳ Loading {MODEL_NAME}...")

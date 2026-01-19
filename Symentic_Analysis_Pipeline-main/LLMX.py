@@ -1,7 +1,11 @@
 from huggingface_hub import InferenceClient
 import time
+import os
+import dotenv
 
-HF_TOKEN = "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"
+dotenv.load_dotenv()
+
+HF_TOKEN = os.getenv("HF_TOKEN")
 
 # Qwen 2.5 72B Instruct. 
 MODEL_ID = "Qwen/Qwen2.5-72B-Instruct"
