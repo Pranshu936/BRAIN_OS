@@ -109,7 +109,11 @@ export default function ChatInput() {
         if (!res.ok) throw new Error("Search failed");
 
         const data = await res.json();
+<<<<<<< HEAD
         console.log("Search Results:", data);  // ← Add here to see the raw data
+=======
+        console.log("Data", data)
+>>>>>>> 1643d56cb098f079e87d5b17f150bb1c001a0b1f
 
         const assistantMessage: Message = {
           id: (Date.now() + 2).toString(),
@@ -136,6 +140,16 @@ export default function ChatInput() {
       setIsLoading(false);
     }
   };
+
+  const handleFileOpen = async (filePath: string) => {
+    if (!window.electronAPI) return;
+    const result = await window.electronAPI.openFile(filePath)
+    if (result.success) {
+      console.log(`Opened file: ${filePath}`)
+    } else {
+      console.error(`Failed to open file: ${filePath}`)
+    }
+  }
 
   const readFileAsText = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -172,10 +186,10 @@ export default function ChatInput() {
           >
             <div
               className={`max-w-[85%] rounded-2xl p-4 ${message.role === "user"
-                  ? "bg-cyan-500 text-black font-medium"
-                  : message.status === "success"
-                    ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
-                    : "bg-zinc-900 border border-zinc-800 text-zinc-100"
+                ? "bg-cyan-500 text-black font-medium"
+                : message.status === "success"
+                  ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
+                  : "bg-zinc-900 border border-zinc-800 text-zinc-100"
                 }`}
             >
               <div className="flex items-start gap-3">
@@ -214,7 +228,7 @@ export default function ChatInput() {
                         <span className="text-[10px] text-zinc-500 truncate max-w-[250px]">
                           {result.path}
                         </span>
-                        <button className="flex items-center gap-1 text-[10px] text-cyan-500 hover:text-cyan-400 transition-colors">
+                        <button onClick={() => handleFileOpen(result.path)} className="flex items-center cursor-pointer gap-1 text-[10px] text-cyan-500 hover:text-cyan-400 transition-colors">
                           Open <ExternalLink className="h-3 w-3" />
                         </button>
                       </div>

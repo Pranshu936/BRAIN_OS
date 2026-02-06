@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
 import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
@@ -97,5 +97,20 @@ ipcMain.handle("get-desktop-files", async () => {
 
   return results;
 });
+
+ipcMain.handle('open-file', async (event, filePath) => {
+  console.log("Trying to open:", filePath);
+  console.log("Exists:", fs.existsSync(filePath));
+
+  const errorMessage = await shell.openPath(filePath);
+
+  console.log("shell.openPath result:", errorMessage);
+
+  if (errorMessage) {
+    return { success: false, error: errorMessage };
+  }
+
+  return { success: true };
+})
 
 app.whenReady().then(createWindow);
