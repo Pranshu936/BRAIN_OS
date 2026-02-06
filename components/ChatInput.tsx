@@ -11,6 +11,7 @@ import {
   ExternalLink,
   ChevronRight,
   Loader2,
+  CheckCircle2,
 } from "lucide-react";
 import { Input } from "./ui/input";
 
@@ -26,6 +27,7 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   results?: SearchResult[];
+  status?: "uploading" | "success" | "error";
   timestamp: Date;
 }
 
@@ -47,58 +49,100 @@ export default function ChatInput() {
   const handleSend = async () => {
     if (!text.trim() && !uploadedFile) return;
 
+    const currentQuery = text;
+    const currentFile = uploadedFile;
+
+    setText("");
+    setUploadedFile(null);
+
+    // 1. Add User Message
     const userMessage: Message = {
       id: Date.now().toString(),
       role: "user",
-      content: text,
+      content: currentQuery || (currentFile ? `Uploaded file: ${currentFile.name}` : ""),
       timestamp: new Date(),
     };
-
     setMessages((prev) => [...prev, userMessage]);
-    const currentQuery = text;
-    setText("");
     setIsLoading(true);
 
     try {
-      const res = await fetch("http://localhost:8000/search", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          query: currentQuery,
-          top_k: 5,
-        }),
-      });
+      // 2. Handle File Upload (Index first if present)
+      if (currentFile) {
+        const fileContent = await readFileAsText(currentFile);
 
-      if (!res.ok) throw new Error("Search failed");
+        const insertRes = await fetch("http://localhost:8000/insert", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify([{
+            title: currentFile.name,
+            path: currentFile.name, // Using name as path for now
+            content: fileContent,
+          }]),
+        });
 
-      const data = await res.json();
+        if (!insertRes.ok) throw new Error("Failed to index file");
 
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: data.results && data.results.length > 0
-          ? `I found ${data.results.length} relevant matches for your query.`
-          : "I couldn't find any close matches for that query.",
-        results: data.results || [],
-        timestamp: new Date(),
-      };
+        setMessages((prev) => [...prev, {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: `Successfully indexed "${currentFile.name}". It is now searchable.`,
+          status: "success",
+          timestamp: new Date(),
+        }]);
+      }
 
-      setMessages((prev) => [...prev, assistantMessage]);
+      // 3. Handle Search (Only if text query exists)
+      if (currentQuery.trim()) {
+        const res = await fetch("http://localhost:8000/search", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            query: currentQuery,
+            top_k: 5,
+          }),
+        });
+
+        if (!res.ok) throw new Error("Search failed");
+
+        const data = await res.json();
+
+        const assistantMessage: Message = {
+          id: (Date.now() + 2).toString(),
+          role: "assistant",
+          content: data.results && data.results.length > 0
+            ? `I found ${data.results.length} relevant matches for your query.`
+            : "I couldn't find any close matches for that query.",
+          results: data.results || [],
+          timestamp: new Date(),
+        };
+
+        setMessages((prev) => [...prev, assistantMessage]);
+      }
     } catch (err) {
       console.error(err);
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
+      setMessages((prev) => [...prev, {
+        id: (Date.now() + 3).toString(),
         role: "assistant",
-        content: "Sorry, I encountered an error while searching. Please make sure the backend is running.",
+        content: "Sorry, I encountered an error. Please make sure the backend is running.",
+        status: "error",
         timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, errorMessage]);
+      }]);
     } finally {
       setIsLoading(false);
-      setUploadedFile(null);
     }
+  };
+
+  const readFileAsText = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsText(file);
+    });
   };
 
   return (
@@ -111,9 +155,9 @@ export default function ChatInput() {
               <Search className="h-8 w-8 text-cyan-500" />
             </div>
             <div>
-              <h3 className="text-xl font-semibold text-white">Semantic Search</h3>
+              <h3 className="text-xl font-semibold text-white">Brain OS Chat</h3>
               <p className="text-zinc-400 max-w-xs">
-                Ask anything about your documents and I'll find the most relevant information.
+                Upload files to index them or ask questions to search your memories.
               </p>
             </div>
           </div>
@@ -128,10 +172,15 @@ export default function ChatInput() {
             <div
               className={`max-w-[85%] rounded-2xl p-4 ${message.role === "user"
                   ? "bg-cyan-500 text-black font-medium"
-                  : "bg-zinc-900 border border-zinc-800 text-zinc-100"
+                  : message.status === "success"
+                    ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
+                    : "bg-zinc-900 border border-zinc-800 text-zinc-100"
                 }`}
             >
-              <p className="text-sm leading-relaxed">{message.content}</p>
+              <div className="flex items-start gap-3">
+                {message.status === "success" && <CheckCircle2 className="h-4 w-4 mt-0.5" />}
+                <p className="text-sm leading-relaxed">{message.content}</p>
+              </div>
 
               {message.results && message.results.length > 0 && (
                 <div className="mt-4 space-y-3">
@@ -180,7 +229,7 @@ export default function ChatInput() {
           <div className="flex justify-start">
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center gap-3">
               <Loader2 className="h-4 w-4 animate-spin text-cyan-500" />
-              <span className="text-sm text-zinc-400">Searching your memories...</span>
+              <span className="text-sm text-zinc-400">Processing...</span>
             </div>
           </div>
         )}
@@ -219,7 +268,7 @@ export default function ChatInput() {
                   handleSend();
                 }
               }}
-              placeholder="Search your brain..."
+              placeholder="Message your brain..."
               rows={1}
               className="w-full resize-none bg-transparent text-white outline-none placeholder:text-zinc-600"
             />
@@ -228,9 +277,9 @@ export default function ChatInput() {
               <div className="flex gap-5">
                 <FileInput
                   id="file"
-                  accept="*/*"
+                  accept=".txt,.md,.js,.ts,.tsx,.py,.c,.cpp,.h,.json"
                   icon={<Paperclip className="h-4 w-4" />}
-                  label="Upload"
+                  label="Upload Text"
                   onSelect={setUploadedFile}
                 />
                 <FileInput
