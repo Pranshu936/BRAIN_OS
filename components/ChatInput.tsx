@@ -109,11 +109,7 @@ export default function ChatInput() {
         if (!res.ok) throw new Error("Search failed");
 
         const data = await res.json();
-<<<<<<< HEAD
-        console.log("Search Results:", data);  // ← Add here to see the raw data
-=======
         console.log("Data", data)
->>>>>>> 1643d56cb098f079e87d5b17f150bb1c001a0b1f
 
         const assistantMessage: Message = {
           id: (Date.now() + 2).toString(),
