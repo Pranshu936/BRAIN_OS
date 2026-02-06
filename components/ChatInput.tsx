@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Paperclip,
   Image,
@@ -7,126 +7,261 @@ import {
   SendHorizontal,
   X,
   FileText,
+  Search,
+  ExternalLink,
+  ChevronRight,
+  Loader2,
 } from "lucide-react";
 import { Input } from "./ui/input";
+
+interface SearchResult {
+  file: string;
+  path: string;
+  similarity: number;
+  summary: string;
+}
+
+interface Message {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  results?: SearchResult[];
+  timestamp: Date;
+}
 
 export default function ChatInput() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [text, setText] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const uploadFiles = async () => {
-    if (!uploadedFile && !text.trim()) return;
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
-    const formData = new FormData();
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isLoading]);
 
-    if (uploadedFile) {
-      formData.append("file", uploadedFile);
-    }
+  const handleSend = async () => {
+    if (!text.trim() && !uploadedFile) return;
 
-    if (text.trim()) {
-      formData.append("text", text.trim());
-    }
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      role: "user",
+      content: text,
+      timestamp: new Date(),
+    };
 
-    console.log("data", text);
+    setMessages((prev) => [...prev, userMessage]);
+    const currentQuery = text;
+    setText("");
+    setIsLoading(true);
 
     try {
-      const res = await fetch(
-        "http://localhost:8000/search",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            query: text,
-            top_k: 5,
-          }),
-        }
-      );
+      const res = await fetch("http://localhost:8000/search", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          query: currentQuery,
+          top_k: 5,
+        }),
+      });
 
-      if (!res.ok) throw new Error("Upload failed");
+      if (!res.ok) throw new Error("Search failed");
 
       const data = await res.json();
-      console.log(data);
+
+      const assistantMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: data.results && data.results.length > 0
+          ? `I found ${data.results.length} relevant matches for your query.`
+          : "I couldn't find any close matches for that query.",
+        results: data.results || [],
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, assistantMessage]);
     } catch (err) {
       console.error(err);
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: "Sorry, I encountered an error while searching. Please make sure the backend is running.",
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
     } finally {
+      setIsLoading(false);
       setUploadedFile(null);
-      setText("");
     }
   };
 
   return (
-    <div className="w-full fixed bottom-0 max-w-4xl mx-auto p-4 space-y-3">
-      {/* FILE PREVIEW */}
-      {uploadedFile && (
-        <div className="flex items-center justify-between rounded-lg border border-[#1F1F22] bg-[#0F0F11] px-4 py-2">
-          <div className="flex items-center gap-3 overflow-hidden">
-            <FileText className="h-5 w-5 text-[#00CFD5]" />
-            <div className="overflow-hidden">
-              <p className="truncate text-sm text-white">
-                {uploadedFile.name}
-              </p>
-              <p className="text-xs text-gray-400">
-                {(uploadedFile.size / 1024).toFixed(1)} KB
+    <div className="flex flex-col h-[calc(100vh-40px)] w-full max-w-4xl mx-auto relative pt-16">
+      {/* Messages Area */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-hide mb-32">
+        {messages.length === 0 && (
+          <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50 bg-[#09090b]">
+            <div className="h-16 w-16 rounded-2xl bg-zinc-900 flex items-center justify-center border border-zinc-800">
+              <Search className="h-8 w-8 text-cyan-500" />
+            </div>
+            <div>
+              <h3 className="text-xl font-semibold text-white">Semantic Search</h3>
+              <p className="text-zinc-400 max-w-xs">
+                Ask anything about your documents and I'll find the most relevant information.
               </p>
             </div>
           </div>
+        )}
 
-          <button onClick={() => setUploadedFile(null)}>
-            <X className="h-4 w-4 text-gray-400 hover:text-red-400" />
-          </button>
-        </div>
-      )}
-
-      {/* INPUT */}
-      <div className="rounded-xl border border-[#1F1F22] bg-[#121214] p-4">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              uploadFiles();
-            }
-          }}
-          placeholder="Ask anything..."
-          rows={1}
-          className="w-full resize-none bg-transparent text-white outline-none"
-        />
-
-        <div className="mt-4 flex justify-between items-center">
-          <div className="flex gap-5">
-            <FileInput
-              id="file"
-              accept="*/*"
-              icon={<Paperclip />}
-              label="Upload"
-              onSelect={setUploadedFile}
-            />
-            <FileInput
-              id="image"
-              accept="image/*"
-              icon={<Image />}
-              label="Image"
-              onSelect={setUploadedFile}
-            />
-            <FileInput
-              id="audio"
-              accept="audio/*"
-              icon={<Mic />}
-              label="Voice"
-              onSelect={setUploadedFile}
-            />
-          </div>
-
-          <button
-            onClick={uploadFiles}
-            disabled={!uploadedFile && !text.trim()}
-            className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-40"
+        {messages.map((message) => (
+          <div
+            key={message.id}
+            className={`flex ${message.role === "user" ? "justify-end" : "justify-start"
+              }`}
           >
-            <SendHorizontal className="h-5 w-5 rotate-45" />
-          </button>
+            <div
+              className={`max-w-[85%] rounded-2xl p-4 ${message.role === "user"
+                  ? "bg-cyan-500 text-black font-medium"
+                  : "bg-zinc-900 border border-zinc-800 text-zinc-100"
+                }`}
+            >
+              <p className="text-sm leading-relaxed">{message.content}</p>
+
+              {message.results && message.results.length > 0 && (
+                <div className="mt-4 space-y-3">
+                  {message.results.map((result, idx) => (
+                    <div
+                      key={idx}
+                      className="group relative overflow-hidden rounded-xl border border-white/5 bg-white/5 p-3 hover:bg-white/10 transition-all duration-300"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <FileText className="h-4 w-4 text-cyan-500" />
+                          <span className="text-xs font-bold text-zinc-200 truncate max-w-[200px]">
+                            {result.file}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+                            {Math.round(result.similarity * 100)}% Match
+                          </span>
+                        </div>
+                      </div>
+
+                      {result.summary && (
+                        <p className="text-xs text-zinc-400 line-clamp-2 italic mb-2">
+                          "{result.summary}"
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
+                        <span className="text-[10px] text-zinc-500 truncate max-w-[250px]">
+                          {result.path}
+                        </span>
+                        <button className="flex items-center gap-1 text-[10px] text-cyan-500 hover:text-cyan-400 transition-colors">
+                          Open <ExternalLink className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {isLoading && (
+          <div className="flex justify-start">
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center gap-3">
+              <Loader2 className="h-4 w-4 animate-spin text-cyan-500" />
+              <span className="text-sm text-zinc-400">Searching your memories...</span>
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input Area */}
+      <div className="fixed bottom-0 left-0 lg:left-64 right-0 p-4 space-y-3 bg-[#09090b]/80 backdrop-blur-xl border-t border-zinc-800/50">
+        <div className="max-w-4xl mx-auto w-full">
+          {/* FILE PREVIEW */}
+          {uploadedFile && (
+            <div className="flex items-center justify-between rounded-lg border border-[#1F1F22] bg-[#0F0F11] px-4 py-2 mb-3">
+              <div className="flex items-center gap-3 overflow-hidden">
+                <FileText className="h-5 w-5 text-[#00CFD5]" />
+                <div className="overflow-hidden">
+                  <p className="truncate text-sm text-white">{uploadedFile.name}</p>
+                  <p className="text-xs text-gray-400">
+                    {(uploadedFile.size / 1024).toFixed(1)} KB
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setUploadedFile(null)}>
+                <X className="h-4 w-4 text-gray-400 hover:text-red-400" />
+              </button>
+            </div>
+          )}
+
+          {/* INPUT */}
+          <div className="rounded-xl border border-[#1F1F22] bg-[#121214] p-4 shadow-2xl focus-within:border-cyan-500/50 transition-colors">
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder="Search your brain..."
+              rows={1}
+              className="w-full resize-none bg-transparent text-white outline-none placeholder:text-zinc-600"
+            />
+
+            <div className="mt-4 flex justify-between items-center">
+              <div className="flex gap-5">
+                <FileInput
+                  id="file"
+                  accept="*/*"
+                  icon={<Paperclip className="h-4 w-4" />}
+                  label="Upload"
+                  onSelect={setUploadedFile}
+                />
+                <FileInput
+                  id="image"
+                  accept="image/*"
+                  icon={<Image className="h-4 w-4" />}
+                  label="Image"
+                  onSelect={setUploadedFile}
+                />
+                <FileInput
+                  id="audio"
+                  accept="audio/*"
+                  icon={<Mic className="h-4 w-4" />}
+                  label="Voice"
+                  onSelect={setUploadedFile}
+                />
+              </div>
+
+              <button
+                onClick={handleSend}
+                disabled={(!uploadedFile && !text.trim()) || isLoading}
+                className="h-10 w-10 flex items-center justify-center rounded-lg bg-white text-black disabled:opacity-40 transition-all hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(255,255,255,0.2)]"
+              >
+                {isLoading ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <SendHorizontal className="h-5 w-5 rotate-45" />
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -150,8 +285,8 @@ function FileInput({
   onSelect: (file: File | null) => void;
 }) {
   return (
-    <label className="cursor-pointer flex items-center gap-2 text-xs text-gray-400 hover:text-white">
-      {icon}
+    <label className="cursor-pointer flex items-center gap-2 text-xs text-gray-400 hover:text-white transition-colors group">
+      <span className="group-hover:text-cyan-500 transition-colors">{icon}</span>
       {label}
       <Input
         id={id}
