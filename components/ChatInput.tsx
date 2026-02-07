@@ -312,12 +312,12 @@ export default function ChatInput() {
               <button
                 onClick={handleSend}
                 disabled={(!uploadedFile && !text.trim()) || isLoading}
-                className="h-10 w-10 flex items-center justify-center rounded-lg bg-white text-black disabled:opacity-40 transition-all hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(255,255,255,0.2)]"
+                className="h-10 w-10 cursor-pointer flex items-center justify-center rounded-lg bg-white text-black disabled:opacity-40 transition-all hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(255,255,255,0.2)]"
               >
                 {isLoading ? (
                   <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <SendHorizontal className="h-5 w-5 rotate-45" />
+                  <SendHorizontal className="h-5 w-5 -rotate-45" />
                 )}
               </button>
             </div>

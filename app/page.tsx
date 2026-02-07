@@ -1,13 +1,30 @@
-import ChatInput from "@/components/ChatInput";
-import Navbar from "@/components/Navbar";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar />
-      <div className="flex-1 w-full px-4">
-        <ChatInput />
-      </div>
-    </div>
-  );
+import { useEffect, useState } from "react";
+import { redirect, useRouter } from "next/navigation";
+
+export default function HomeClient() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<any>(null);
+
+  useEffect(() => {
+    const checkUser = async () => {
+      const { user, error } = await window.electronAPI.getUser();
+
+      if (error || !user) {
+        router.push("/login");
+        return;
+      }
+
+      setUser(user);
+      setLoading(false);
+    };
+
+    checkUser();
+  }, []);
+
+  if (loading) return <div>Loading...</div>;
+
+  redirect("/home")
 }

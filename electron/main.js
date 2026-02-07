@@ -2,11 +2,15 @@ import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
 import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
+import keytar from "keytar"
+import store from "electron-store"
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let mainWindow;
+const SERVICE = "BRAIN_OS";
+const Store = new store();
 
 function createWindow() {
   console.log("PRELOAD PATH:", path.join(__dirname, "preload.cjs"));
@@ -20,10 +24,75 @@ function createWindow() {
     },
   });
 
-  // mainWindow.webContents.openDevTools();
-
   mainWindow.loadURL("http://localhost:3000");
 }
+
+// AUTH TOKEN SAVE
+ipcMain.handle("auth:save", async (_, token) => {
+  try {
+    await keytar.setPassword(SERVICE, "session", token);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+
+// AUTH TOKEN GET
+ipcMain.handle("auth:get", async () => {
+  try {
+    const token = await keytar.getPassword(SERVICE, "session");
+
+    if (!token) {
+      return { success: false, error: "No session found" };
+    }
+
+    return { success: true, token };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+
+// SAVE USER PROFILE
+ipcMain.handle("user:save", (_, user) => {
+  try {
+    Store.set("user", user);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+
+// GET USER PROFILE
+ipcMain.handle("user:get", () => {
+  try {
+    const user = Store.get("user");
+
+    if (!user) {
+      return { success: false, error: "User not found" };
+    }
+
+    return { success: true, user };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+
+// LOGOUT / CLEAR SESSION
+ipcMain.handle("auth:clear", async () => {
+  try {
+    await keytar.deletePassword(SERVICE, "session");
+    Store.delete("user");
+
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
 
 ipcMain.handle("get-desktop-files", async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog({
@@ -99,12 +168,8 @@ ipcMain.handle("get-desktop-files", async () => {
 });
 
 ipcMain.handle('open-file', async (event, filePath) => {
-  console.log("Trying to open:", filePath);
-  console.log("Exists:", fs.existsSync(filePath));
 
   const errorMessage = await shell.openPath(filePath);
-
-  console.log("shell.openPath result:", errorMessage);
 
   if (errorMessage) {
     return { success: false, error: errorMessage };
