@@ -169,7 +169,9 @@ ipcMain.handle("get-desktop-files", async () => {
 
 ipcMain.handle('open-file', async (event, filePath) => {
 
-  const errorMessage = await shell.openPath(filePath);
+  const dir = path.dirname(filePath);
+
+  const errorMessage = await shell.openPath(dir);
 
   if (errorMessage) {
     return { success: false, error: errorMessage };

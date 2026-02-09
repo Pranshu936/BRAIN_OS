@@ -1,14 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
-
 from supabase import create_client
-# from textblob import TextBlob
 from dotenv import load_dotenv
 from pydantic import BaseModel
 from fastapi import HTTPException
 from insert import insert_note, insert_notes_batch
 import os
+import uvicorn
 
 class SearchRequest(BaseModel):
     query: str
@@ -38,10 +37,6 @@ if not SUPABASE_URL or not SUPABASE_KEY:
     raise ValueError("Supabase URL or Key not found in environment variables.")
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-
-class search_model(BaseModel):
-    query:str
-    top_k:int = 10
 
 Threshold = 0.3
 
@@ -91,3 +86,7 @@ def insert(notes: List[NoteItem]):
 @app.get("/")
 def read_root():
     return {"message": "Welcome to the Semantic Search API"}
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8080)
