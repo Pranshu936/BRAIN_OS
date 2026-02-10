@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
-from Semantic_Analysis_Pipeline.LLM import infer_semantic_text
-from Semantic_Analysis_Pipeline.ml_utils import model
+from Symentic_Analysis_Pipeline.LLM import infer_semantic_text
+from Symentic_Analysis_Pipeline.ml_utils import model
 
 @app.get("/infer_semantic_text")
 def infer_semantic(content: str):
