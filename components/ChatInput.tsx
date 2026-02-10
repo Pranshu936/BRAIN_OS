@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Input } from "./ui/input";
+import { checkDocType } from "@/lib/docType";
 
 interface SearchResult {
   file: string;
@@ -66,23 +67,39 @@ export default function ChatInput() {
     setIsLoading(true);
 
     try {
-      // 2. Handle File Upload (Index first if present)
+      // 2. handle file upload
+
       if (currentFile) {
+
+        const docType: string = await checkDocType(currentFile);
         const fileContent = await readFileAsText(currentFile);
 
-        const insertRes = await fetch("http://localhost:8000/insert", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify([{
-            title: currentFile.name,
-            path: currentFile.name, // Using name as path for now
-            content: fileContent,
-          }]),
-        });
 
-        if (!insertRes.ok) throw new Error("Failed to index file");
+        if (docType === "image") {
+          console.log("Image is detected")
+          const formData = new FormData();
+          formData.append("image", currentFile);
+          // formData.append("type", docType);
+          const insertImage = await fetch("http://localhost:8000/image", {
+            method: "POST",
+            body: formData
+          });
+          if (!insertImage.ok) throw new Error("Failed to index image");
+        } else {
+          const insertRes = await fetch("http://localhost:8000/insert", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify([{
+              title: currentFile.name,
+              path: currentFile.name, // Using name as path for now
+              content: fileContent,
+            }]),
+          });
+
+          if (!insertRes.ok) throw new Error("Failed to index file");
+        }
 
         setMessages((prev) => [...prev, {
           id: (Date.now() + 1).toString(),

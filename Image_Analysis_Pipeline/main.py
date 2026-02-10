@@ -31,8 +31,10 @@ payload = {
 @app.post("/image")
 async def analyze_image(image: UploadFile = File(...)):
     try:
+        print("Image: ", image.filename)
         response = requests.post(url, files={"file": (image.filename, image.file, image.content_type)}, data=payload)
         result = response.json()
+        # print("Result: ", result)
         text = result["ParsedResults"][0]["ParsedText"]
         data = insert_image(
             file_name=image.filename,
