@@ -1,16 +1,20 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List
-from Symentic_Analysis_Pipeline.LLM import infer_semantic_text
-from Symentic_Analysis_Pipeline.ml_utils import model
+from api.routes import router
+from core.config import APP_NAME
 
-@app.get("/infer_semantic_text")
-def infer_semantic(content: str):
-    return infer_semantic_text(content)
+app = FastAPI(title=APP_NAME)
 
-@app.get("/text_embedding")
-def text_embedding(content: str):
-    return model.encode(content).tolist()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # tighten in prod
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-if __name__ == "__main__":
-    uvicorn.run(app, host="[IP_ADDRESS]", port=8000)
+app.include_router(router)
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
