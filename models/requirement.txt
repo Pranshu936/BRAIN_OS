@@ -3,6 +3,9 @@ fastapi
 uvicorn
 torch
 
+# ---- LLM Models ------
+huggingface-hub 
+
 # --- ML & AI Models ---
 transformers
 sentence-transformers
