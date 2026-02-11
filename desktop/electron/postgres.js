@@ -3,11 +3,12 @@ import path from "path";
 import fs from "fs";
 import { execFile } from "child_process";
 import { Client } from "pg";
+import net from "net";
 
 let pgProcessStarted = false;
 
 // Paths
-const POSTGRES_PORT = "5433";
+const POSTGRES_PORT = process.env.POSTGRES_PORT;
 const appDataDir = app.getPath("appData");
 const brainOSDir = path.join(appDataDir, "BrainOS");
 const pgDataDir = path.join(brainOSDir, "pgdata");
@@ -62,39 +63,49 @@ export function initPostgres() {
     });
 }
 
-// Check if PostgreSQL is already running
-async function isPostgresRunning() {
-    const testClient = new Client({
-        host: "localhost",
-        port: POSTGRES_PORT,
-        user: "brainos",
-        database: "postgres",
-        connectionTimeoutMillis: 2000
-    });
 
-    try {
-        await testClient.connect();
-        await testClient.end();
-        return true;
-    } catch (err) {
-        return false;
-    }
+function isPortOpen(port) {
+    return new Promise((resolve) => {
+        const socket = new net.Socket();
+
+        socket.setTimeout(1000);
+
+        socket.on("connect", () => {
+            socket.destroy();
+            resolve(true);
+        });
+
+        socket.on("error", () => resolve(false));
+        socket.on("timeout", () => resolve(false));
+
+        socket.connect(port, "127.0.0.1");
+    });
 }
 
-// Start PostgreSQL
+
 export async function startPostgres() {
-    console.log("Checking if PostgreSQL is already running...");
-    if (await isPostgresRunning()) {
-        console.log("PostgreSQL is already running!");
-        pgProcessStarted = true; // Added this line to maintain original logic for pgProcessStarted
+    console.log("Checking PostgreSQL state...");
+
+    // 1️⃣ If port already open → assume running
+    if (await isPortOpen(POSTGRES_PORT)) {
+        console.log("PostgreSQL port already active.");
+        pgProcessStarted = false; // We didn't start it
         return;
     }
 
-    return new Promise((resolve, reject) => {
-        console.log("Starting PostgreSQL...");
+    const pidFile = path.join(pgDataDir, "postmaster.pid");
 
-        // Start postgres process (without -w, we will poll manually)
-        execFile(
+    if (fs.existsSync(pidFile)) {
+        console.log("Removing stale postmaster.pid");
+        try {
+            fs.unlinkSync(pidFile);
+        } catch { }
+    }
+
+    console.log("Starting PostgreSQL...");
+
+    return new Promise((resolve, reject) => {
+        const child = execFile(
             pgCtlPath,
             [
                 "start",
@@ -104,31 +115,30 @@ export async function startPostgres() {
                 logFile,
                 "-o",
                 `-p ${POSTGRES_PORT}`
-            ],
-            async (err, stdout, stderr) => {
-                if (err) {
-                    console.error("Postgres start command error (might be just a warning):", err);
-                    console.error("stderr:", stderr);
-                    // Don't reject immediately, check if it actually started
-                }
-
-                // Poll for readiness
-                console.log("Waiting for PostgreSQL to be ready...");
-                const maxAttempts = 20;
-                for (let i = 0; i < maxAttempts; i++) {
-                    if (await isPostgresRunning()) {
-                        console.log("PostgreSQL started successfully");
-                        pgProcessStarted = true; // Added this line to maintain original logic for pgProcessStarted
-                        resolve();
-                        return;
-                    }
-                    await new Promise(r => setTimeout(r, 500));
-                }
-
-                console.error("Postgres failed to start within timeout");
-                reject(new Error("Postgres failed to start within timeout"));
-            }
+            ]
         );
+
+        // Do NOT wait for callback
+        // Instead poll for port availability
+
+        const maxAttempts = 20;
+        let attempts = 0;
+
+        const interval = setInterval(async () => {
+            attempts++;
+
+            if (await isPortOpen(POSTGRES_PORT)) {
+                clearInterval(interval);
+                console.log("PostgreSQL started successfully.");
+                pgProcessStarted = true;
+                resolve();
+            }
+
+            if (attempts >= maxAttempts) {
+                clearInterval(interval);
+                reject(new Error("PostgreSQL failed to start."));
+            }
+        }, 500);
     });
 }
 

@@ -1,9 +1,6 @@
 from huggingface_hub import InferenceClient
-from dotenv import load_dotenv
 import time
 import os
-
-load_dotenv()
 
 # import torch
 HF_TOKEN = os.getenv("HF_TOKEN")
