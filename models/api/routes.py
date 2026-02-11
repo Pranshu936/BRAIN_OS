@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
-from services.llm_service import infer_semantic_text
-from services.embedding_service import embed_text
+from services.llm_service_hf import infer_semantic_text
+from services.embedding_service_hf import get_embedding_model
 
 router = APIRouter()
 
@@ -14,4 +14,4 @@ def infer_semantic(req: TextRequest):
 
 @router.post("/embed")
 def text_embedding(req: TextRequest):
-    return {"embedding": embed_text(req.content)}
+    return {"embedding": get_embedding_model(req.content)}
