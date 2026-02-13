@@ -5,8 +5,6 @@ import path from "path";
 import fs from "fs";
 import keytar from "keytar"
 import store from "electron-store"
-import { ensureDirectories, initPostgres, setupDatabase, startPostgres, stopPostgres } from "./postgres.js";
-import { insertNotesBatch, searchNotes } from "../lib/services.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -170,17 +168,6 @@ ipcMain.handle("get-desktop-files", async () => {
   return results;
 });
 
-ipcMain.handle("insert-notes-batch", async (event, notes) => {
-  const res = await insertNotesBatch(notes);
-  console.log(res);
-  return res;
-});
-
-ipcMain.handle("search-notes", async (event, query, top_k = 5) => {
-  const res = await searchNotes(query, top_k);
-  return res;
-});
-
 ipcMain.handle('open-file', async (event, filePath) => {
 
   const dir = path.dirname(filePath);
@@ -196,13 +183,5 @@ ipcMain.handle('open-file', async (event, filePath) => {
 
 // App lifecycle
 app.whenReady().then(async () => {
-  ensureDirectories();
-  await initPostgres();
-  await startPostgres();
-  await setupDatabase();
   createWindow();
-});
-
-app.on("before-quit", () => {
-  stopPostgres();
 });
