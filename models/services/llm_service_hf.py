@@ -5,7 +5,7 @@ import os
 # import torch
 HF_TOKEN = os.getenv("HF_TOKEN")
 
-MODEL_NAME = "Qwen/Qwen2.5-72B-Instruct"
+MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
 
 def infer_semantic_text(content: str):
     if not content or not content.strip():
