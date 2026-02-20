@@ -1,8 +1,0 @@
-# --- API & Database ---
-fastapi
-uvicorn
-torch
-dotenv
-
-# ---- LLM Models ------
-huggingface-hub 

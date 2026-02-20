@@ -10,6 +10,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   clearCred: () => ipcRenderer.invoke("auth:clear"),
   saveUser: (user) => ipcRenderer.invoke("user:save", user),
   getUser: () => ipcRenderer.invoke("user:get"),
-  insertNotesBatch: (files) => ipcRenderer.invoke("insert-notes-batch", files),
+  semanticInsert: (files) => ipcRenderer.invoke("backend:semantic-insert", files),
   searchNotes: (query, top_k = 5) => ipcRenderer.invoke("search-notes", query, top_k)
 });

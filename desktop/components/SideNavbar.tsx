@@ -25,7 +25,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
-import { insertNotesBatch } from "@/lib/symenticAnalysis";
 
 interface NavProps {
   activeTab: string;
@@ -64,7 +63,7 @@ const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
 
       // Send to backend
       if (files) {
-        const res = await window.electronAPI.insertNotesBatch(files);
+        const res = await window.electronAPI.semanticInsert(files);
         if (!res.success) throw new Error(res.message);
       }
     } catch (error) {

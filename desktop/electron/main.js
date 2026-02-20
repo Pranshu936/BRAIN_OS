@@ -5,6 +5,7 @@ import path from "path";
 import fs from "fs";
 import keytar from "keytar"
 import store from "electron-store"
+import { backendRequest } from "../lib/utils.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -166,6 +167,16 @@ ipcMain.handle("get-desktop-files", async () => {
   }
 
   return results;
+});
+
+ipcMain.handle("backend:semantic-insert", async (_, notes) => {
+  try {
+    const data = await backendRequest("api/v1/semantic-analyzer/insert", "POST", { notes }, "include");
+    const json = await data.json();
+    return json;
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
 });
 
 ipcMain.handle('open-file', async (event, filePath) => {

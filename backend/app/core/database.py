@@ -1,13 +1,10 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker, declarative_base
-import os
 import re
 import ssl
-from dotenv import load_dotenv
+from app.core.config import settings
 
-load_dotenv(os.path.join(os.path.dirname(__file__), "../../.env"))
-
-_raw_url = os.getenv("DATABASE_URL", "")
+_raw_url = settings.DATABASE_URL
 
 # asyncpg does NOT support sslmode / channel_binding as URL query params.
 # Strip them out and handle SSL via connect_args instead.

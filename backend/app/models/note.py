@@ -1,8 +1,19 @@
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey, text
+from sqlalchemy import (
+    Column,
+    String,
+    Text,
+    DateTime,
+    ForeignKey,
+    Index,
+    text
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+from pgvector.sqlalchemy import Vector
+
 from app.core.database import Base
+
 
 class Note(Base):
     __tablename__ = "notes"
@@ -16,12 +27,33 @@ class Note(Base):
     user_id = Column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    file_name = Column(String(255), nullable=False)
+    summary = Column(Text, nullable=True)
+    path = Column(Text, nullable=False)
+
+    embedding = Column(
+        Vector(384),
         nullable=False
     )
 
-    file_name = Column(String)
-    summary = Column(Text)
-    path = Column(String)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
 
-    user = relationship("User", back_populates="notes")
+    user = relationship(
+        "User",
+        back_populates="notes",
+        lazy="joined"
+    )
+
+Index(
+    "idx_notes_user_created_at",
+    Note.user_id,
+    Note.created_at.desc()
+)
