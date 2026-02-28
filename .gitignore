@@ -41,7 +41,16 @@ yarn-error.log*
 next-env.d.ts
 
 .venv
+venv
 .env
 
 __pycache__/
 *.pyc
+
+
+# extras
+
+./test.py
+test.py
+./ckeck.py
+ckeck.py

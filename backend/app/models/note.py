@@ -31,6 +31,21 @@ class Note(Base):
         index=True
     )
 
+#------------------------------------
+    level = Column(
+        String(20), 
+        nullable=False, 
+        default="file", 
+        index=True
+    )
+
+    folder_name = Column(
+        String(255), 
+        nullable=True, 
+        index=True
+    )
+#--------------------------------
+
     file_name = Column(String(255), nullable=False)
     summary = Column(Text, nullable=True)
     path = Column(Text, nullable=False)
