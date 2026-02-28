@@ -21,7 +21,7 @@ def generate_folder_summary(file_texts: dict):
     # high-level folder summary
     folder_summary = generate_summary(combined)
 
-    # embedding for folder summary
+    # embedding folder summary
     folder_embedding = generate_embedding(folder_summary)
 
     return {

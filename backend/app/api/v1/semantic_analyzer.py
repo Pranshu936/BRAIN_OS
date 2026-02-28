@@ -36,7 +36,7 @@ async def insert_semantic(req: NoteList, user = Depends(get_current_user), db: A
             ))
             file_summaries.append(summaries[i])
 
-
+        print("TOTAL NOTES:", len(req.notes))
         if len(req.notes) > 1:
             folder_name = req.notes[0].folder_name
 
