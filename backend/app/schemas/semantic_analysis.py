@@ -5,6 +5,7 @@ class NoteItem(BaseModel):
     title: str
     path: str
     content: str
+    folder_name: str | None = None
 
 class NoteList(BaseModel):
     notes: List[NoteItem]

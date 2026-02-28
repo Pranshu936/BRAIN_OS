@@ -22,14 +22,36 @@ async def insert_semantic(req: NoteList, user = Depends(get_current_user), db: A
             summaries.append(infer_semantic_text(t)[0])
         
         embeddings = get_embedding_model(summaries)
-        
+
+        file_summaries = []
         for i, note in enumerate(req.notes):
             db.add(Note(
                 user_id=user.id,
+                level="file",
+                folder_name=note.folder_name,
                 file_name=note.title,
                 path=note.path,
                 summary=summaries[i],
                 embedding=embeddings[i],
+            ))
+            file_summaries.append(summaries[i])
+
+
+        if len(req.notes) > 1:
+            folder_name = req.notes[0].folder_name
+
+            combined = " ".join(file_summaries)
+            folder_summary = infer_semantic_text(combined)[0]
+            folder_embedding = get_embedding_model([folder_summary])[0]
+
+            db.add(Note(
+                user_id=user.id,
+                level="folder",
+                folder_name=None,
+                file_name=folder_name,
+                path=f"folder://{folder_name}",
+                summary=folder_summary,
+                embedding=folder_embedding,
             ))
         
         await db.commit()

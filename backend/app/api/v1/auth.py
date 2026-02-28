@@ -48,7 +48,10 @@ async def login(
         max_age=60 * 60
     )
 
-    return {"message": "Login successful"}
+    return {
+        "message": "Login successful",
+        "token": token
+    }
 
 @router.post("/logout")
 async def logout(response: Response):
