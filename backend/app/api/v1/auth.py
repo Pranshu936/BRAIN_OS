@@ -17,6 +17,7 @@ async def register(data: RegisterRequest, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=400, detail="User already exists")
 
     user = User(
+        name=data.name,
         email=data.email,
         password=hash_password(data.password)
     )

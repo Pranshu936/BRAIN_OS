@@ -13,30 +13,32 @@ const LoginPage = () => {
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
+
         try {
             setLoading(true);
             setStatusMsg("Running decryption protocol... 0x821");
 
-            const res = await fetch("http://localhost:8000/api/auth/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(user)
-            });
+            // login request
+            const res = await window.electronAPI.login(user);
 
-            const data = await res.json();
-
-            if (!data.success) {
+            if (!res.success) {
                 setStatusMsg("Access Denied: Invalid Credentials");
-                throw new Error("Unable to logged in");
+                throw new Error(res.error || "Login failed");
             }
 
             setStatusMsg("Identity Verified. Synchronizing...");
-            await window.electronAPI.saveCred(data.token);
-            await window.electronAPI.saveUser(data.user);
+
+            const meRes = await window.electronAPI.me();
+            console.log("meRes", meRes);
+            if (!meRes.success) {
+                throw new Error("Failed to fetch user data");
+            }
+
             router.push("/home");
 
         } catch (error: any) {
-            console.log("Login Error", error.message);
+            console.log("Login Error:", error.message);
+            setStatusMsg(error.message);
         } finally {
             setLoading(false);
             setUser({ email: "", password: "" });

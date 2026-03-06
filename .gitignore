@@ -47,6 +47,7 @@ venv
 __pycache__/
 *.pyc
 
+<<<<<<< Updated upstream
 
 # extras
 
@@ -54,3 +55,5 @@ __pycache__/
 test.py
 ./ckeck.py
 ckeck.py
+=======
+>>>>>>> Stashed changes

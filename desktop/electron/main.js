@@ -2,10 +2,10 @@ import "dotenv/config";
 import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
 import { fileURLToPath } from "url";
 import path from "path";
+import keytar from "keytar";
 import fs from "fs";
-import keytar from "keytar"
 import store from "electron-store"
-import { backendRequest } from "../lib/utils.ts";
+import { backendRequest } from "../lib/BackendRequest.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,46 +29,29 @@ function createWindow() {
   mainWindow.loadURL("http://localhost:3000");
 }
 
-// AUTH TOKEN SAVE
-ipcMain.handle("auth:save", async (_, token) => {
-  try {
-    await keytar.setPassword(SERVICE, "session", token);
-    return { success: true };
-  } catch (err) {
-    return { success: false, error: err.message };
-  }
-});
-
-
-// AUTH TOKEN GET
-ipcMain.handle("auth:get", async () => {
-  try {
-    const token = await keytar.getPassword(SERVICE, "session");
-
-    if (!token) {
-      return { success: false, error: "No session found" };
-    }
-
-    return { success: true, token };
-  } catch (err) {
-    return { success: false, error: err.message };
-  }
-});
-
-
+// ================================
 // SAVE USER PROFILE
+// ================================
 ipcMain.handle("user:save", (_, user) => {
   try {
+
+    if (!user) {
+      throw new Error("User data missing");
+    }
+
     Store.set("user", user);
+
     return { success: true };
+
   } catch (err) {
     return { success: false, error: err.message };
   }
 });
 
-
+// ================================
 // GET USER PROFILE
-ipcMain.handle("user:get", () => {
+// ================================
+ipcMain.handle("user:get", async () => {
   try {
     const user = Store.get("user");
 
@@ -82,11 +65,88 @@ ipcMain.handle("user:get", () => {
   }
 });
 
+// ================================
+// FETCH CURRENT USER FROM BACKEND
+// ================================
+ipcMain.handle("auth:me", async () => {
+  try {
+    const response = await backendRequest("/api/v1/users/me", "GET");
+    const res = await response.json();
 
-// LOGOUT / CLEAR SESSION
+    if (!response.ok) {
+      return { success: false, error: res.message || "Not authenticated" };
+    }
+
+    const userData = {
+      "id": res.id,
+      "email": res.email,
+      "name": res.name
+    }
+
+    Store.set("user", userData);
+
+    return { success: true };
+
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+
+// ================================
+// USER REGISTER
+// ================================
+ipcMain.handle("user:register", async (_, user) => {
+  try {
+    const response = await backendRequest("/api/v1/auth/register", "POST", user);
+    const res = await response.json();
+
+    if (!response.ok) {
+      return { success: false, error: res.message || "Registration failed" };
+    }
+
+    return { success: true };
+
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+
+// ================================
+// USER LOGIN
+// ================================
+ipcMain.handle("user:login", async (_, user) => {
+  try {
+    const response = await backendRequest("/api/v1/auth/login", "POST", user);
+    const res = await response.json();
+
+    if (!response.ok) {
+      return { success: false, error: res.message };
+    }
+
+    const token = res.token;
+
+    if (!token) {
+      throw new Error("Token missing from response");
+    }
+
+    await keytar.setPassword(SERVICE, "auth_token", token);
+
+    return { success: true };
+
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+// ================================
+// LOGOUT
+// ================================
 ipcMain.handle("auth:clear", async () => {
   try {
-    await keytar.deletePassword(SERVICE, "session");
+    await backendRequest("/api/v1/auth/logout", "POST");
+
     Store.delete("user");
 
     return { success: true };
@@ -171,7 +231,7 @@ ipcMain.handle("get-desktop-files", async () => {
 
 ipcMain.handle("backend:semantic-insert", async (_, notes) => {
   try {
-    const data = await backendRequest("api/v1/semantic-analyzer/insert", "POST", { notes }, "include");
+    const data = await backendRequest("api/v1/semantic-analyzer/insert", "POST", { notes });
     const json = await data.json();
     return json;
   } catch (err) {

@@ -86,7 +86,7 @@ export default function ChatInput() {
           });
           if (!insertImage.ok) throw new Error("Failed to index image");
         } else {
-          const insertRes = await window.electronAPI.insertNotesBatch([
+          const insertRes = await window.electronAPI.semanticInsert([
             {
               title: currentFile.name,
               path: currentFile.name,

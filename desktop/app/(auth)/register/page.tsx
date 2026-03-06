@@ -20,33 +20,27 @@ const EnhancedRegister = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    const handleRegister = async () => {
+    const handleRegister = async (e: React.FormEvent) => {
+        e.preventDefault();
         try {
             setLoading(true);
-            const res = await fetch("http://localhost:8000/api/auth/register", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(user)
-            });
 
-            const data = await res.json();
+            const res = await window.electronAPI.register(user);
 
-            if (!data.success) {
-                throw new Error("Failed to Register");
+            console.log("Res", res);
+
+            if (!res.success) {
+                throw new Error(res.error || "Failed to Register");
             }
 
             router.push("/login");
-        } catch (error) {
-            console.log(error);
+
+        } catch (error: any) {
+            console.log("Register Error:", error.message);
         } finally {
             setLoading(false);
-            setUser({
-                name: '',
-                email: '',
-                password: '',
-            });
         }
-    }
+    };
 
     return (
         <div className="flex h-screen w-full bg-[#020203] text-zinc-400 overflow-hidden font-sans">
@@ -197,7 +191,7 @@ const EnhancedRegister = () => {
                             <button className="relative cursor-pointer w-full group overflow-hidden bg-white py-4 rounded-md mt-6 transition-all hover:shadow-[0_0_30px_rgba(255,255,255,0.2)]">
                                 <div className="absolute inset-0 bg-cyan-500 translate-y-[100%] group-hover:translate-y-0 transition-transform duration-300" />
                                 <span className="relative z-10 text-[11px] font-black uppercase tracking-[0.3em] text-black group-hover:text-white transition-colors flex items-center justify-center gap-2">
-                                    Finalize Protocol <ArrowRight size={14} />
+                                    {loading ? "Loading..." : "Finalize Protocol"} <ArrowRight size={14} />
                                 </span>
                             </button>
 
