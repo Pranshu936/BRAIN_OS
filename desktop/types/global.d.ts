@@ -12,6 +12,14 @@ type FileNote = {
   content: string
 }
 
+type SearchResult = {
+  id: string,
+  title: string,
+  path: string,
+  summary: string,
+  similarity: number
+}
+
 declare global {
   interface Window {
     electronAPI: {
@@ -80,6 +88,14 @@ declare global {
         ) => Promise<{
           success: boolean
           message?: string
+          error?: string
+        }>
+
+        search: (
+          query: string
+        ) => Promise<{
+          success: boolean
+          notes?: SearchResult[]
           error?: string
         }>
       }

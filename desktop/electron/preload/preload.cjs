@@ -31,8 +31,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     semanticInsert: (files) =>
       ipcRenderer.invoke("backend:semantic-insert", files),
 
-    // search: (query, top_k = 5) =>
-    //   ipcRenderer.invoke("search-notes", query, top_k),
+    search: (query) =>
+      ipcRenderer.invoke("backend:semantic-search", query),
   }
 
 });
