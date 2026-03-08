@@ -25,7 +25,7 @@ const EnhancedRegister = () => {
         try {
             setLoading(true);
 
-            const res = await window.electronAPI.register(user);
+            const res = await window.electronAPI.auth.register(user);
 
             console.log("Res", res);
 

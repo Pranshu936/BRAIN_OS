@@ -15,8 +15,9 @@ const Navbar = () => {
 
   const getUser = async () => {
     try {
-      const data = await window.electronAPI.getUser();
-      setUser(data.user);
+      const data = await window.electronAPI.user.get();
+      console.log("user from store", data.user)
+      setUser(data.user!);
     } catch (error) {
       console.error("Failed to fetch user:", error);
     } finally {
