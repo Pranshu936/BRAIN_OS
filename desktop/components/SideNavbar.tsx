@@ -57,13 +57,13 @@ const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
 
     setFileLoading(true);
     try {
-      const files = await window.electronAPI.getDesktopFiles();
+      const files = await window.electronAPI.files.getDesktopFiles();
       setFiles(files);
       console.log("Scraped Files:", files);
 
       // Send to backend
       if (files) {
-        const res = await window.electronAPI.semanticInsert(files);
+        const res = await window.electronAPI.notes.semanticInsert(files);
         if (!res.success) throw new Error(res.message);
       }
     } catch (error) {

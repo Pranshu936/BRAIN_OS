@@ -25,7 +25,7 @@ export function ProfileDropDown({ user, loading }: ProfileDropDownProps) {
     const router = useRouter();
 
     const handleLogout = async () => {
-        const res = await window.electronAPI.clearCred()
+        const res = await window.electronAPI.auth.logout()
         console.log("res form logout", res)
         if (res.success) {
             router.push("/login")
@@ -39,7 +39,7 @@ export function ProfileDropDown({ user, loading }: ProfileDropDownProps) {
                 <div className="flex cursor-pointer items-center gap-3 pl-2 border-l border-[#27272A] hover:opacity-80 transition-opacity">
                     <div className="text-right hidden sm:block">
                         <p className="text-sm font-medium text-zinc-100 leading-none">
-                            {loading ? "Initializing..." : user?.name || "Guest Operator"}
+                            {loading ? "Initializing..." : user?.name.toUpperCase() || "Guest Operator"}
                         </p>
                         <p className="text-[10px] mt-1 font-medium text-zinc-500 uppercase tracking-tight leading-none">
                             {loading ? "Syncing..." : user?.email || "Offline Mode"}
@@ -62,7 +62,7 @@ export function ProfileDropDown({ user, loading }: ProfileDropDownProps) {
                 <DropdownMenuLabel className="text-zinc-100">My Account</DropdownMenuLabel>
                 <DropdownMenuSeparator className="bg-zinc-800" />
                 <DropdownMenuGroup>
-                    <DropdownMenuItem className="focus:bg-zinc-800 focus:text-zinc-100">
+                    <DropdownMenuItem onClick={() => router.push("/profile")} className="focus:bg-zinc-800 focus:text-zinc-100">
                         Profile
                         <DropdownMenuShortcut className="text-zinc-600">⇧⌘P</DropdownMenuShortcut>
                     </DropdownMenuItem>

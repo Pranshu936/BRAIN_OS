@@ -1,62 +1,88 @@
-export { };
+export { }
 
 type User = {
-  name: string;
-  email: string;
-};
+  id?: string
+  name: string
+  email: string
+}
 
 type FileNote = {
-  title: string;
-  path: string;
-  content: string;
-};
-
-type SearchResult = {
-  file: string;
-  path: string;
-  similarity: number;
-  summary: string;
-};
+  title: string
+  path: string
+  content: string
+}
 
 declare global {
   interface Window {
     electronAPI: {
-      // =========================
-      // FILE SYSTEM
-      // =========================
-      getDesktopFiles: () => Promise<FileNote[] | null>;
-      openFile: (filePath: string) => Promise<{ success: boolean; error?: string }>;
-
-      // =========================
-      // USER STORAGE
-      // =========================
-      saveUser: (user: User) => Promise<{ success: boolean; error?: string }>;
-      getUser: () => Promise<{ success: boolean; error?: string; user?: User }>;
-
-      // =========================
-      // NOTES / SEMANTIC SEARCH
-      // =========================
-      semanticInsert: (files: FileNote[]) => Promise<{ success: boolean; message: string }>;
-
-      searchNotes: (
-        query: string,
-        top_k?: number
-      ) => Promise<{
-        success: boolean;
-        message: string;
-        results?: SearchResult[];
-      }>;
 
       // =========================
       // AUTH
       // =========================
-      login: (user: { email: string; password: string }) => Promise<{ success: boolean; error?: string }>;
+      auth: {
+        login: (
+          user: { email: string; password: string }
+        ) => Promise<{ success: boolean; error?: string }>
 
-      register: (user: { name: string; email: string; password: string }) => Promise<{ success: boolean; error?: string }>;
+        register: (
+          user: { name: string; email: string; password: string }
+        ) => Promise<{ success: boolean; error?: string }>
 
-      me: () => Promise<{ success: boolean; user?: User; error?: string }>;
+        me: () => Promise<{
+          success: boolean
+          user?: User
+          error?: string
+        }>
 
-      logout: () => Promise<{ success: boolean; error?: string }>;
-    };
+        logout: () => Promise<{ success: boolean; error?: string }>
+      }
+
+      // =========================
+      // OAUTH
+      // =========================
+      Oauth: {
+        google: () => Promise<{ success: boolean; error?: string }>
+        googleCallback: (code: string) => Promise<{ success: boolean; error?: string }>
+      }
+
+      // =========================
+      // USER STORAGE
+      // =========================
+      user: {
+        save: (
+          user: User
+        ) => Promise<{ success: boolean; error?: string }>
+
+        get: () => Promise<{
+          success: boolean
+          user?: User
+          error?: string
+        }>
+      }
+
+      // =========================
+      // FILE SYSTEM
+      // =========================
+      files: {
+        getDesktopFiles: () => Promise<FileNote[] | null>
+
+        open: (
+          filePath: string
+        ) => Promise<{ success: boolean; error?: string }>
+      }
+
+      // =========================
+      // NOTES / SEMANTIC
+      // =========================
+      notes: {
+        semanticInsert: (
+          files: FileNote[]
+        ) => Promise<{
+          success: boolean
+          message?: string
+          error?: string
+        }>
+      }
+    }
   }
 }

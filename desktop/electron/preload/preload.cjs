@@ -1,0 +1,38 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+console.log("✅ preload loaded");
+
+contextBridge.exposeInMainWorld("electronAPI", {
+
+  auth: {
+    login: (user) => ipcRenderer.invoke("user:login", user),
+    register: (user) => ipcRenderer.invoke("user:register", user),
+    me: () => ipcRenderer.invoke("auth:me"),
+    logout: () => ipcRenderer.invoke("auth:clear"),
+  },
+
+  Oauth: {
+    google: () => ipcRenderer.invoke("auth:google"),
+    onGoogleSuccess: (callback) =>
+      ipcRenderer.on("auth:google-success", (_, data) => callback(data))
+  },
+
+  user: {
+    save: (user) => ipcRenderer.invoke("user:save", user),
+    get: () => ipcRenderer.invoke("user:get"),
+  },
+
+  files: {
+    getDesktopFiles: () => ipcRenderer.invoke("get-desktop-files"),
+    open: (filePath) => ipcRenderer.invoke("open-file", filePath),
+  },
+
+  notes: {
+    semanticInsert: (files) =>
+      ipcRenderer.invoke("backend:semantic-insert", files),
+
+    // search: (query, top_k = 5) =>
+    //   ipcRenderer.invoke("search-notes", query, top_k),
+  }
+
+});

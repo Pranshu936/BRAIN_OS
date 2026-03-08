@@ -10,7 +10,7 @@ export default function HomeClient() {
 
   useEffect(() => {
     const checkUser = async () => {
-      const { user, error } = await window.electronAPI.getUser();
+      const { user, error } = await window.electronAPI.user.get();
 
       if (error || !user) {
         router.push("/login");
