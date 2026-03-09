@@ -23,7 +23,7 @@ export function installHook() {
                     $cwd = (Get-Location).Path
                     $exitCode = $lastCmd.ExecutionStatus
                     try {
-                        & "$HOME\\.brainos\\logger-win.exe" "$cmd" "$exitCode" "$cwd"
+                        & "$HOME\\.brainos\\logger.exe" "$cmd" "$exitCode" "$cwd"
                     } catch { }
                 }
             }
