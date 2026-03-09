@@ -16,7 +16,7 @@ export function startCommandServer(onCommand) {
         });
     });
 
-    server.listen(4545, "localhost", () => {
+    server.listen(4545, "127.0.0.1", () => {
         console.log("BrainOS command listener running on port 4545");
     });
 }

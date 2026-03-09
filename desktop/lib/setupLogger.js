@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { fileURLToPath } from 'url';
+import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,16 +16,17 @@ export function setupLogger() {
     }
 
     let binary;
+    const arch = process.arch === "arm64" ? "arm64" : "x64";
 
     if (process.platform === "darwin") {
-        binary = "logger-macos";
+        binary = `logger-darwin-${arch}`;
     } else if (process.platform === "linux") {
-        binary = "logger-linux";
+        binary = `logger-linux-${arch}`;
     } else {
-        binary = "logger-win.exe";
+        binary = "logger-windows-x64.exe";
     }
 
-    const src = path.join(__dirname, "../bin", binary);
+    const src = path.join(__dirname, "..", "bin", binary);
 
     if (!fs.existsSync(src)) {
         console.warn(`[BrainOS] Logger binary not found at ${src}, skipping setup.`);
@@ -33,7 +34,7 @@ export function setupLogger() {
     }
 
     // On Windows keep the .exe extension so the shell hook can find it
-    const destName = process.platform === "win32" ? "logger-win.exe" : "logger";
+    const destName = process.platform === "win32" ? "logger.exe" : "logger";
     const dest = path.join(brainosDir, destName);
 
     fs.copyFileSync(src, dest);
