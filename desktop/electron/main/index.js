@@ -9,8 +9,12 @@ import { handleDeepLink } from "../Oauth/deepLinkHandler.js";
 import { installHook } from "../../lib/installShellHook.js";
 import { startCommandServer } from "./commandServer.js";
 import { setupLogger } from "../../lib/setupLogger.js";
+import express from "express"
+import pairRouter from "../api/pair.js"
 
-app.setAsDefaultProtocolClient("BRAINOS")
+const LOCAL_PORT = 3456;
+
+// app.setAsDefaultProtocolClient("BRAINOS")
 
 
 app.on("open-url", (event, url) => {
@@ -44,4 +48,12 @@ app.whenReady().then(() => {
     });
 
     createWindow()
+
+    // http request for the Browser Extension
+    const server = express();
+    server.use("/api", pairRouter);
+
+    server.listen(LOCAL_PORT, () => {
+        console.log(`Server running on port ${LOCAL_PORT}`);
+    })
 })

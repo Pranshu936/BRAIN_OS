@@ -17,10 +17,11 @@ import { Input } from "./ui/input";
 import { checkDocType } from "@/lib/docType";
 
 interface SearchResult {
-  file: string;
-  path: string;
-  similarity: number;
-  summary: string;
+  id: string,
+  title: string,
+  path: string,
+  summary: string,
+  similarity: number
 }
 
 interface Message {
@@ -86,7 +87,7 @@ export default function ChatInput() {
           });
           if (!insertImage.ok) throw new Error("Failed to index image");
         } else {
-          const insertRes = await window.electronAPI.semanticInsert([
+          const insertRes = await window.electronAPI.notes.semanticInsert([
             {
               title: currentFile.name,
               path: currentFile.name,
@@ -108,19 +109,19 @@ export default function ChatInput() {
 
       // 3. Handle Search (Only if text query exists)
       if (currentQuery.trim()) {
-        const data = await window.electronAPI.searchNotes(currentQuery);
+        const data = await window.electronAPI.notes.search(currentQuery);
 
-        if (!data.success) throw new Error(data.message);
+        if (!data.success) throw new Error(data.error);
 
         console.log("Data", data)
 
         const assistantMessage: Message = {
           id: (Date.now() + 2).toString(),
           role: "assistant",
-          content: data.results && data.results.length > 0
-            ? `I found ${data.results.length} relevant matches for your query.`
+          content: data.notes && data.notes.length > 0
+            ? `I found ${data.notes.length} relevant matches for your query.`
             : "I couldn't find any close matches for that query.",
-          results: data.results || [],
+          results: data.notes || [],
           timestamp: new Date(),
         };
 
@@ -142,7 +143,7 @@ export default function ChatInput() {
 
   const handleFileOpen = async (filePath: string) => {
     if (!window.electronAPI) return;
-    const result = await window.electronAPI.openFile(filePath)
+    const result = await window.electronAPI.files.open(filePath)
     if (result.success) {
       console.log(`Opened file: ${filePath}`)
     } else {
@@ -207,7 +208,7 @@ export default function ChatInput() {
                         <div className="flex items-center gap-2">
                           <FileText className="h-4 w-4 text-cyan-500" />
                           <span className="text-xs font-bold text-zinc-200 truncate max-w-[200px]">
-                            {result.file}
+                            {result.title}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
