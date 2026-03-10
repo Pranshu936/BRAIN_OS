@@ -14,10 +14,6 @@ export function startCommandServer(onCommand) {
                 console.error("Invalid command event", err);
             }
         });
-
-        socket.on("error", (err) => {
-            console.error("Socket error:", err);
-        })
     });
 
     server.listen(4545, "127.0.0.1", () => {

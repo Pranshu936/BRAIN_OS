@@ -2,7 +2,6 @@ import { ipcMain } from "electron";
 import { backendRequest } from "../../lib/BackendRequest.ts";
 
 export function registerSemanticIPC() {
-
     ipcMain.handle("backend:semantic-insert", async (_, notes) => {
         try {
             const data = await backendRequest("api/v1/semantic-analyzer/insert", "POST", { notes });
