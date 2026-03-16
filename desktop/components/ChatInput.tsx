@@ -78,11 +78,15 @@ export default function ChatInput() {
 
         if (docType === "image") {
           console.log("Image is detected")
+          const token = localStorage.getItem("token"); // Assuming you store the JWT here
           const formData = new FormData();
           formData.append("image", currentFile);
           // formData.append("type", docType);
-          const insertImage = await fetch("http://localhost:8000/image", {
+          const insertImage = await fetch("http://localhost:8000/api/v1/image/insert-image", {
             method: "POST",
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {})
+            },
             body: formData
           });
           if (!insertImage.ok) throw new Error("Failed to index image");

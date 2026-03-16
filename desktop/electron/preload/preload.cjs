@@ -11,11 +11,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
     logout: () => ipcRenderer.invoke("auth:clear"),
   },
 
-  Oauth: {
-    google: () => ipcRenderer.invoke("auth:google"),
-    onGoogleSuccess: (callback) =>
-      ipcRenderer.on("auth:google-success", (_, data) => callback(data))
-  },
+  // Oauth: {
+  //   google: () => ipcRenderer.invoke("auth:google"),
+  //   onGoogleSuccess: (callback) =>
+  //     ipcRenderer.on("auth:google-success", (_, data) => callback(data))
+  // },
 
   user: {
     save: (user) => ipcRenderer.invoke("user:save", user),

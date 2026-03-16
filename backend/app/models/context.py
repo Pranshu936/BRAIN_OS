@@ -26,7 +26,7 @@ class BrowserContext(Base):
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    user = relationship("User", back_populates="browser_contexts")
+    user = relationship("User", back_populates="browser_contexts", lazy="joined")
 
 
 class TerminalContext(Base):
@@ -46,4 +46,4 @@ class TerminalContext(Base):
 
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"))
 
-    user = relationship("User", back_populates="terminal_contexts")
+    user = relationship("User", back_populates="terminal_contexts", lazy="joined")

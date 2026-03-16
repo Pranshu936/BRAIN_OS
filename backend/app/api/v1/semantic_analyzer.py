@@ -36,23 +36,23 @@ async def insert_semantic(req: NoteList, user = Depends(get_current_user), db: A
             ))
             file_summaries.append(summaries[i])
 
-        print("TOTAL NOTES:", len(req.notes))
-        if len(req.notes) > 1:
-            folder_name = req.notes[0].folder_name
+        # print("TOTAL NOTES:", len(req.notes))
+        # if len(req.notes) > 1:
+        #     folder_name = req.notes[0].folder_name
 
-            combined = " ".join(file_summaries)
-            folder_summary = infer_semantic_text(combined)[0]
-            folder_embedding = get_embedding_model([folder_summary])[0]
+        #     combined = " ".join(file_summaries)
+        #     folder_summary = infer_semantic_text(combined)[0]
+        #     folder_embedding = get_embedding_model([folder_summary])[0]
 
-            db.add(Note(
-                user_id=user.id,
-                level="folder",
-                folder_name=None,
-                file_name=folder_name,
-                path=f"folder://{folder_name}",
-                summary=folder_summary,
-                embedding=folder_embedding,
-            ))
+        #     db.add(Note(
+        #         user_id=user.id,
+        #         level="folder",
+        #         folder_name=None,
+        #         file_name=folder_name,
+        #         path=f"folder://{folder_name}",
+        #         summary=folder_summary,
+        #         embedding=folder_embedding,
+        #     ))
         
         await db.commit()
         return {"success": True, "message": "Notes inserted successfully"}

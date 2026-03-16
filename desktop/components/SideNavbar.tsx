@@ -64,6 +64,7 @@ const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
       // Send to backend
       if (files) {
         const res = await window.electronAPI.notes.semanticInsert(files);
+        console.log("Backend Response:", res);
         if (!res.success) throw new Error(res.message);
       }
     } catch (error) {

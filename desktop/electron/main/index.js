@@ -42,23 +42,28 @@ app.whenReady().then(() => {
         console.warn("[BrainOS] installHook failed:", err.message);
     }
 
-    startCommandServer((event) => {
+    startCommandServer(async (event) => {
 
         console.log("event", event)
 
-        // try {
-        //     const response = await backendRequest("/context/terminal", "POST", {
-        //         command: event.command,
-        //         exit_code: event.exitCode,
-        //         cwd: event.cwd,
-        //         timestamp: event.timestamp,
-        //         user_id: "user_id",
-        //     })
+        try {
+            const response = await backendRequest("/api/v1/context/terminal", "POST", {
+                command: event.command,
+                exit_code: String(event.exitCode),
+                cwd: event.cwd,
+                timestamp: event.timestamp,
+                user_id: "user_id",
+            })
 
-        //     console.log("response", response)
-        // } catch (err) {
-        //     console.warn("[BrainOS] Failed to save terminal context:", err.message);
-        // }
+            if (response.ok) {
+                const data = await response.json();
+                console.log("Terminal context saved:", data);
+            } else {
+                console.warn("[BrainOS] Failed to save terminal context:", response.status, await response.text());
+            }
+        } catch (err) {
+            console.warn("[BrainOS] Failed to save terminal context:", err.message);
+        }
 
     });
 

@@ -1,8 +1,6 @@
-import { ipcMain } from "electron";
-import dialog from "electron";
+import { ipcMain, dialog, shell } from "electron";
 import fs from "fs";
 import path from "path";
-import shell from "electron";
 
 export function registerFileIPC() {
     ipcMain.handle("get-desktop-files", async () => {

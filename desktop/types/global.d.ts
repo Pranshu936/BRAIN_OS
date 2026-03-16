@@ -30,11 +30,11 @@ declare global {
       auth: {
         login: (
           user: { email: string; password: string }
-        ) => Promise<{ success: boolean; error?: string }>
+        ) => Promise<{ success: boolean; token?: string; error?: string }>
 
         register: (
           user: { name: string; email: string; password: string }
-        ) => Promise<{ success: boolean; error?: string }>
+        ) => Promise<{ success: boolean; token?: string; error?: string }>
 
         me: () => Promise<{
           success: boolean

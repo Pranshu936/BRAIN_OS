@@ -74,7 +74,7 @@ export function registerAuthIPC() {
 
         await keytar.setPassword(SERVICE, "auth_token", res.token);
 
-        return { success: true };
+        return { success: true, token: res.token };
     });
 
     //GOOGLE AUTH

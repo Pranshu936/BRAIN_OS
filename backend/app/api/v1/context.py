@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime
 
 from app.core.database import get_db
 from app.core.auth_dependency import get_current_user
 from app.schemas.context import BrowserContextRequest, TerminalContextRequest
-from app.models.context import BrowserContext
+from app.models.context import BrowserContext, TerminalContext
 
 router = APIRouter(prefix="/context", tags=["Context"])
 
@@ -41,7 +42,10 @@ async def save_terminal_context(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        time = int(context.timestamp)
+        ts = int(context.timestamp)
+        if ts > 1e11:  # Likely in milliseconds
+            ts = ts / 1000.0
+        time = datetime.fromtimestamp(ts)
 
         new_context = TerminalContext(
             command=context.command,
@@ -57,4 +61,5 @@ async def save_terminal_context(
         return {"success": True, "message": "Context saved successfully"}
 
     except Exception as e:
+        print(str(e))
         raise HTTPException(status_code=500, detail=str(e))
