@@ -4,7 +4,7 @@ import { createWindow } from "./window.js"
 import { registerAuthIPC } from "../ipc/auth.ipc.js"
 import { registerSemanticIPC } from "../ipc/semantic.ipc.js"
 import { registerFileIPC } from "../ipc/file.ipc.js";
-import { startGoogleAuth } from "../Oauth/googleAuth.js";
+// import { startGoogleAuth } from "../Oauth/googleAuth.js";
 import { handleDeepLink } from "../Oauth/deepLinkHandler.js";
 import { installHook } from "../../lib/installShellHook.js";
 import { startCommandServer } from "./commandServer.js";
@@ -27,7 +27,7 @@ app.whenReady().then(() => {
     registerAuthIPC();
     registerSemanticIPC();
     registerFileIPC()
-    startGoogleAuth()
+    // startGoogleAuth()
 
     // --- Terminal capture setup (non-fatal) ---
     try {

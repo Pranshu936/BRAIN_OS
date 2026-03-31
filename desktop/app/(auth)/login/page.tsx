@@ -53,11 +53,11 @@ const LoginPage = () => {
     }
 
     useEffect(() => {
-        const code = new URLSearchParams(window.location.search).get("code");
-        if (code) {
-            console.log("code from google", code)
-            window.electronAPI.Oauth.googleCallback(code);
-        }
+        // const code = new URLSearchParams(window.location.search).get("code");
+        // if (code) {
+        //     console.log("code from google", code)
+        //     window.electronAPI.Oauth.googleCallback(code);
+        // }
     }, [])
 
     return (
