@@ -17,7 +17,6 @@ function broadcastToWindows(channel, data) {
 }
 
 function persistEvent(entry) {
-    console.log("entry", entry)
   fs.appendFile(getLogFile(), JSON.stringify(entry) + "\n", () => {});
 }
 
@@ -41,18 +40,30 @@ function findNodeModuleDirs(rootPath, depth = 0) {
   return results;
 }
 
-export async function startGlobalWatcher() {
-  if (subscription) return;
+// ─── Platform-specific system dirs to ignore ─────────────────────────────────
+function getSystemIgnoreDirs(home) {
+  const platform = process.platform;
 
-  const home = os.homedir();
-  const LOG_DIR = path.dirname(getLogFile());
+  if (platform === "win32") {
+    return [
+      path.join(home, "AppData"),              // blocks Chrome, WhatsApp, OMEN, all app noise
+      path.join(home, "AppData", "Local"),
+      path.join(home, "AppData", "Roaming"),
+      path.join(home, "AppData", "LocalLow"),
+    ];
+  }
 
-  const ignoreDirs = [
-    // ─── App own files ──────────────────────────────
-    LOG_DIR,
+  if (platform === "darwin") {
+    return [
+      path.join(home, "Library"),              // macOS equivalent of AppData
+      path.join(home, ".Trash"),
+      path.join(home, ".cache"),
+    ];
+  }
 
-    // ─── All system/app config noise ────────────────
-    path.join(home, ".config"),       
+  // Linux
+  return [
+    path.join(home, ".config"),
     path.join(home, ".cache"),
     path.join(home, ".local"),
     path.join(home, ".npm"),
@@ -61,17 +72,51 @@ export async function startGlobalWatcher() {
     path.join(home, ".electron"),
     path.join(home, ".dbus"),
     path.join(home, ".thumbnails"),
-    path.join(home, ".var"),          
-    path.join(home, "snap"),        
+    path.join(home, ".var"),
+    path.join(home, "snap"),
     path.join(home, ".gradle"),
     path.join(home, ".android"),
     path.join(home, ".docker"),
     path.join(home, ".kube"),
-    path.join(home, ".ssh"),         
+    path.join(home, ".ssh"),
+  ];
+}
 
-    // ─── Project noise ───────────────────────────────
+// ─── Filter noisy file extensions at runtime ─────────────────────────────────
+function isNoisyFile(filePath) {
+  const noisyExtensions = [
+    ".tmp", ".log", ".lock", ".ldb",
+    ".journal", ".vscdb", ".vscdb-journal",
+    ".indexeddb", ".leveldb",
+  ];
+
+  const noisyNames = [
+    "QuotaManager", "QuotaManager-journal",
+    "Network Persistent State",
+    "Secure Preferences",
+    "MANIFEST",
+  ];
+
+  const name = path.basename(filePath);
+
+  return (
+    noisyExtensions.some((e) => filePath.endsWith(e)) ||
+    noisyNames.some((n) => name.startsWith(n))
+  );
+}
+
+export async function startGlobalWatcher() {
+  if (subscription) return;
+
+  const home = os.homedir();
+  const LOG_DIR = path.dirname(getLogFile());
+
+  const ignoreDirs = [
+    LOG_DIR,
+    ...getSystemIgnoreDirs(home),
     ...findNodeModuleDirs(home),
-  ].filter(fs.existsSync); 
+  ].filter(fs.existsSync);
+
   try {
     subscription = await watcher.subscribe(
       home,
@@ -84,6 +129,9 @@ export async function startGlobalWatcher() {
             event.path.startsWith(dir)
           );
           if (isIgnored) return;
+
+          // Filter noisy file types
+          if (isNoisyFile(event.path)) return;
 
           const entry = {
             type: normalizeEvent(event.type),

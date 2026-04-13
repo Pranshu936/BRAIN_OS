@@ -7,9 +7,10 @@ import { registerFileIPC } from "../ipc/file.ipc.js";
 import { handleDeepLink } from "../Oauth/deepLinkHandler.js";
 import { installHook } from "../../lib/installShellHook.js";
 import { startCommandWatcher, replayMissedEvents } from "../../lib/commandWatcher.js";
-import { startLogRotationService, stopLogRotationService } from "../../lib/logRotation.js";
+import { startLogRotationService, stopLogRotationService } from "../../lib/terminal/logRotation.js";
 import { backendRequest } from "../../lib/BackendRequest.ts";
 import { getLastSeenTimestamp, saveLastSeenTimestamp } from "../../lib/lastSeen.js";
+import { watcherIPC, startGlobalWatcher } from "../ipc/watcher.js";
 import express from "express";
 import pairRouter from "../api/pair.js";
 
