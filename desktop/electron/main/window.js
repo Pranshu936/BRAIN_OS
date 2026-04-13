@@ -8,7 +8,6 @@ const __dirname = path.dirname(__filename);
 let mainWindow;
 
 export const createWindow = () => {
-
     const preloadPath = path.join(__dirname, "../preload/preload.cjs");
     console.log("PRELOAD PATH:", preloadPath);
 

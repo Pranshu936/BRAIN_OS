@@ -1,127 +1,73 @@
 import fs from "fs";
-import os from "os";
 import path from "path";
+import { ShellHooks, MARKER } from "./shellHooks.js";
+import { EVENTS_LOG, ensureBrainOsDir } from "./paths.js";
 
-export function installHook() {
+function appendHook(filePath, hookContent, create = true) {
+    if (!fs.existsSync(filePath)) {
+        if (!create) return false;
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.writeFileSync(filePath, hookContent, "utf8");
+        return true;
+    }
 
-    const home = os.homedir();
-
-    if (process.platform === "win32") {
-
-        const profileDirs = [
-            path.join(home, "Documents", "PowerShell"),
-            path.join(home, "Documents", "WindowsPowerShell"),
-        ];
-
-        const hook = `
-
-            # BrainOS command capture — do not remove
-            function brainos_capture {
-                $lastCmd = (Get-History -Count 1 -ErrorAction SilentlyContinue)
-                if ($lastCmd) {
-                    $cmd = $lastCmd.CommandLine
-                    $cwd = (Get-Location).Path
-                    $exitCode = $lastCmd.ExecutionStatus
-                    try {
-                        & "$HOME\\.brainos\\logger.exe" "$cmd" "$exitCode" "$cwd"
-                    } catch { }
-                }
-            }
-
-            # Override prompt to capture commands
-            $_brainos_original_prompt = if (Test-Path Function:\\prompt) { Get-Content Function:\\prompt } else { $null }
-            function prompt {
-                brainos_capture
-                "PS $($executionContext.SessionState.Path.CurrentLocation)$('>' * ($nestedPromptLevel + 1)) "
-            }
-            `;
-
-        for (const dir of profileDirs) {
-            const profile = path.join(dir, "Microsoft.PowerShell_profile.ps1");
-
-            if (!fs.existsSync(profile)) {
-                fs.mkdirSync(dir, { recursive: true });
-                fs.writeFileSync(profile, hook, "utf8");
-                console.log(`[BrainOS] Created PowerShell profile at ${profile}`);
-                continue;
-            }
-
-            const content = fs.readFileSync(profile, "utf8");
-
-            if (!content.includes("BrainOS command capture")) {
-                fs.appendFileSync(profile, hook, "utf8");
-                console.log(`[BrainOS] Hook appended to ${profile}`);
-            } else {
-                console.log(`[BrainOS] Hook already installed in ${profile}`);
-            }
+    const content = fs.readFileSync(filePath, "utf8");
+    if (content.includes(MARKER)) {
+        const hookFingerprint = hookContent.trim().split("\n")[1]?.trim() ?? "";
+        if (hookFingerprint && content.includes(hookFingerprint)) {
+            return false; // Already up-to-date
         }
 
-    } else if (process.platform === "darwin") {
+        const markerIdx = content.indexOf(`# ${MARKER}`);
+        const before = markerIdx > 0 ? content.slice(0, markerIdx).trimEnd() : "";
+        const updated = (before ? before + "\n" : "") + hookContent;
+        fs.writeFileSync(filePath, updated, "utf8");
+        return true;
+    }
 
-        // macOS uses zsh as default shell since Catalina
-        const zshrc = path.join(home, ".zshrc");
-
-        const hook = `
-
-# BrainOS command capture — do not remove
-brainos_capture() {
-    setopt LOCAL_OPTIONS NO_MONITOR
-    local LAST_CMD=$(fc -ln -1 | sed -E 's/^[[:space:]]+//')
-    local EXIT_CODE=$?
-    ~/.brainos/logger "$LAST_CMD" "$EXIT_CODE" "$(pwd)" &>/dev/null &
-    disown
+    fs.appendFileSync(filePath, hookContent, "utf8");
+    return true;
 }
 
-autoload -Uz add-zsh-hook
-add-zsh-hook precmd brainos_capture
-`;
+export async function installHook() {
+    ensureBrainOsDir();
+    if (!fs.existsSync(EVENTS_LOG)) {
+        fs.writeFileSync(EVENTS_LOG, "", "utf8");
+    }
 
-        if (!fs.existsSync(zshrc)) {
-            fs.writeFileSync(zshrc, hook, "utf8");
-            console.log("[BrainOS] Created .zshrc with hook");
-            return;
-        }
+    const { platform } = process;
+    const hooksToInstall = [];
 
-        const content = fs.readFileSync(zshrc, "utf8");
-
-        if (!content.includes("BrainOS command capture")) {
-            fs.appendFileSync(zshrc, hook, "utf8");
-            console.log("[BrainOS] Hook appended to .zshrc");
-        } else {
-            console.log("[BrainOS] Hook already installed in .zshrc");
-        }
-
+    if (platform === "win32") {
+        hooksToInstall.push(ShellHooks.powershell);
     } else {
+        hooksToInstall.push(ShellHooks.bash, ShellHooks.zsh, ShellHooks.fish);
+    }
 
-        // Linux — bash is the default shell
-        const bashrc = path.join(home, ".bashrc");
-
-        const hook = `
-
-# BrainOS command capture — do not remove
-brainos_capture() {
-    local LAST_CMD=$(history 1 | sed -E 's/^[[:space:]]*[0-9]+[[:space:]]+//')
-    local EXIT_CODE=$?
-    ~/.brainos/logger "$LAST_CMD" "$EXIT_CODE" "$(pwd)" &
-}
-
-PROMPT_COMMAND="brainos_capture;\${PROMPT_COMMAND}"
-`;
-
-        if (!fs.existsSync(bashrc)) {
-            fs.writeFileSync(bashrc, hook, "utf8");
-            console.log("[BrainOS] Created .bashrc with hook");
-            return;
+    for (const hookDef of hooksToInstall) {
+        let profiles = typeof hookDef.getProfiles === "function" 
+            ? hookDef.getProfiles() 
+            : hookDef.profiles;
+            
+        if (profiles instanceof Promise) {
+            profiles = await profiles;
         }
 
-        const content = fs.readFileSync(bashrc, "utf8");
-
-        if (!content.includes("BrainOS command capture")) {
-            fs.appendFileSync(bashrc, hook, "utf8");
-            console.log("[BrainOS] Hook appended to .bashrc");
-        } else {
-            console.log("[BrainOS] Hook already installed in .bashrc");
+        const snippet = hookDef.snippet(EVENTS_LOG);
+        for (const profile of profiles) {
+            appendHook(profile, snippet);
         }
+    }
 
+    if (platform === "win32") {
+        try {
+            const { execSync } = await import("child_process");
+            execSync(
+                `powershell -NoProfile -Command "if ((Get-ExecutionPolicy -Scope CurrentUser) -in @('Undefined', 'Restricted')) { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force }"`,
+                { timeout: 8000 }
+            );
+        } catch {
+            // Execution policy setting failed
+        }
     }
 }
