@@ -1,8 +1,8 @@
 import "dotenv/config";
-import { app } from "electron";
-import { createWindow } from "./window.js";
-import { registerAuthIPC } from "../ipc/auth.ipc.js";
-import { registerSemanticIPC } from "../ipc/semantic.ipc.js";
+import { app } from "electron";;
+import { createWindow } from "./window.js";;
+import { registerAuthIPC } from "../ipc/auth.ipc.js";;
+import { registerSemanticIPC } from "../ipc/semantic.ipc.js";;
 import { registerFileIPC } from "../ipc/file.ipc.js";
 import { handleDeepLink } from "../Oauth/deepLinkHandler.js";
 import { installHook } from "../../lib/installShellHook.js";
@@ -15,19 +15,20 @@ import pairRouter from "../api/pair.js";
 
 const LOCAL_PORT = 3456;
 
-// ─── Deep link handler ────────────────────────────────────────────────────
+// app.setAsDefaultProtocolClient("BRAINOS")
+
 app.on("open-url", (event, url) => {
-    event.preventDefault();
-    handleDeepLink(url);
+  event.preventDefault();
+  handleDeepLink(url);
 });
 
-// ─── Main startup ─────────────────────────────────────────────────────────
 app.whenReady().then(async () => {
-
-    // 1. Register IPC handlers first (renderer may need them immediately)
-    registerAuthIPC();
-    registerSemanticIPC();
-    registerFileIPC();
+  registerAuthIPC();
+  registerSemanticIPC();
+  registerFileIPC();
+  watcherIPC();
+  await startGlobalWatcher();
+  // startGoogleAuth()
 
     // 2. Install shell hooks (non-fatal — user may not have a shell yet)
     try {

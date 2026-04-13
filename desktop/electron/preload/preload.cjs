@@ -3,7 +3,6 @@ const { contextBridge, ipcRenderer } = require("electron");
 console.log("✅ preload loaded");
 
 contextBridge.exposeInMainWorld("electronAPI", {
-
   auth: {
     login: (user) => ipcRenderer.invoke("user:login", user),
     register: (user) => ipcRenderer.invoke("user:register", user),
@@ -31,8 +30,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
     semanticInsert: (files) =>
       ipcRenderer.invoke("backend:semantic-insert", files),
 
-    search: (query) =>
-      ipcRenderer.invoke("backend:semantic-search", query),
-  }
+    search: (query) => ipcRenderer.invoke("backend:semantic-search", query),
+  },
 
+  watcher: {
+    startWatch: (path) => ipcRenderer.invoke("watch:start", path),
+    stopWatch: () => ipcRenderer.invoke("watch:stop"),
+    getStatus: () => ipcRenderer.invoke("watch:status"),
+    getLogs: () => ipcRenderer.invoke("watch:get-logs"),
+    clearLogs: () => ipcRenderer.invoke("watch:clear-logs"),
+    enableAudit: () => ipcRenderer.invoke("enable-audit"),
+    onFileEvent: (cb) => ipcRenderer.on("watch:event", (_, data) => cb(data)),
+  },
 });
