@@ -99,6 +99,20 @@ declare global {
           error?: string
         }>
       }
+
+      // =========================
+      // Watcher / File System Events
+      // =========================
+      watcher:{
+        start: (folderPath: string) => Promise<{ success: boolean; error?: string }>
+        stop: () => Promise<{ success: boolean; error?: string }>
+        getStatus: () => Promise<{ success: boolean; error?: string }>
+        getLogs: () => Promise<{ success: boolean; error?: string }>
+        clearLogs: () => Promise<{ success: boolean; error?: string }>
+        enableAudit: () => Promise<{ success: boolean; error?: string }>
+        onFileEvent: (cb: (data: any) => void) => void
+      }
+
     }
   }
 }
