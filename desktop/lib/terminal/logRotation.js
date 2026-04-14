@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { rotateLog } from "./commandWatcher.js";
-import { BRAINOS_DIR, EVENTS_LOG } from "./paths.js";
+import { EVENTS_LOG } from "../paths.js";
 
 // Rotate when log exceeds 5 MB
 const MAX_LOG_SIZE_BYTES = 5 * 1024 * 1024;
@@ -15,9 +15,10 @@ const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 let _intervalId = null;
 
 function deleteOldArchives() {
+    const logDir = path.dirname(EVENTS_LOG);
     let entries;
     try {
-        entries = fs.readdirSync(BRAINOS_DIR);
+        entries = fs.readdirSync(logDir);
     } catch {
         return;
     }
@@ -25,7 +26,7 @@ function deleteOldArchives() {
     const now = Date.now();
     for (const entry of entries) {
         if (!entry.startsWith("events-") || !entry.endsWith(".log")) continue;
-        const fullPath = path.join(BRAINOS_DIR, entry);
+        const fullPath = path.join(logDir, entry);
         try {
             const stat = fs.statSync(fullPath);
             if (now - stat.mtimeMs > MAX_ARCHIVE_AGE_MS) {

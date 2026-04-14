@@ -1,6 +1,7 @@
 import path from "path";
 import os from "os";
 import fs from "fs";
+import { EVENTS_LOG } from "../paths.js";
 
 export const MARKER = "BrainOS command capture";
 
@@ -29,7 +30,7 @@ export const ShellHooks = {
             path.join(os.homedir(), ".bashrc"),
             path.join(os.homedir(), ".bash_profile")
         ],
-        snippet: (logPath) => `
+        snippet: () => `
 # ${MARKER} — do not remove
 __brainos_capture() {
     local __exit=$?
@@ -37,7 +38,7 @@ __brainos_capture() {
     __cmd=$(HISTTIMEFORMAT='' builtin history 1 2>/dev/null | sed -E 's/^[[:space:]]*[0-9]+[[:space:]]*//')
     local __ts
     __ts=$(date +%s%3N 2>/dev/null || echo 0)
-    printf '%s|%s|%s|%s\\n' "$__ts" "$__exit" "$PWD" "$__cmd" >> "${logPath}" 2>/dev/null
+    printf '%s|%s|%s|%s\\n' "$__ts" "$__exit" "$PWD" "$__cmd" >> "${EVENTS_LOG}" 2>/dev/null
 }
 # Prepend so we run before any existing PROMPT_COMMAND entries
 if [[ "$PROMPT_COMMAND" != *"__brainos_capture"* ]]; then
@@ -49,7 +50,7 @@ fi
         getProfiles: () => [
             path.join(process.env.ZDOTDIR || os.homedir(), ".zshrc")
         ],
-        snippet: (logPath) => `
+        snippet: () => `
 # ${MARKER} — do not remove
 __brainos_capture() {
     local __exit=$?
@@ -57,7 +58,7 @@ __brainos_capture() {
     __cmd=$(fc -ln -1 2>/dev/null | sed -E 's/^[[:space:]]+//')
     local __ts
     __ts=$(date +%s%3N 2>/dev/null || echo 0)
-    printf '%s|%s|%s|%s\\n' "$__ts" "$__exit" "$PWD" "$__cmd" >> "${logPath}" 2>/dev/null
+    printf '%s|%s|%s|%s\\n' "$__ts" "$__exit" "$PWD" "$__cmd" >> "${EVENTS_LOG}" 2>/dev/null
 }
 autoload -Uz add-zsh-hook 2>/dev/null
 add-zsh-hook precmd __brainos_capture
@@ -67,12 +68,12 @@ add-zsh-hook precmd __brainos_capture
         getProfiles: () => [
             path.join(os.homedir(), ".config", "fish", "functions", "__brainos_capture.fish")
         ],
-        snippet: (logPath) => `
+        snippet: () => `
 # ${MARKER} — do not remove
 function __brainos_capture --on-event fish_postexec
     set __ts (date +%s%3N 2>/dev/null; or echo 0)
     set __exit $status
-    printf '%s|%s|%s|%s\\n' "$__ts" "$__exit" "$PWD" "$argv[1]" >> "${logPath}" 2>/dev/null
+    printf '%s|%s|%s|%s\\n' "$__ts" "$__exit" "$PWD" "$argv[1]" >> "${EVENTS_LOG}" 2>/dev/null
 end
 `
     },
@@ -84,22 +85,50 @@ end
                 path.join(docsDir, "WindowsPowerShell", "Microsoft.PowerShell_profile.ps1"), // PS 5
             ];
         },
-        snippet: (logPath) => `
+        snippet: () => `
 # ${MARKER} — do not remove
+$script:__BrainOS_lastHistoryId = 0
+$script:__BrainOS_pendingCommand = $null
+
+function __BrainOS-RememberCommand {
+    param([string]$line)
+    if (-not [string]::IsNullOrWhiteSpace($line)) {
+        $script:__BrainOS_pendingCommand = $line
+    }
+    return $true
+}
+
 function __BrainOS-Capture {
     $__ts  = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-    $__exit = if ($global:LASTEXITCODE -ne $null) { $global:LASTEXITCODE } else { 0 }
+    $__exit = if ($null -ne $global:LASTEXITCODE) { $global:LASTEXITCODE } elseif ($?) { 0 } else { 1 }
     $__cwd  = (Get-Location).ProviderPath
-    $__last = Get-History -Count 1 -ErrorAction SilentlyContinue
-    if ($__last) {
-        $__cmd = $__last.CommandLine -replace '[|]', '\\|'
-        "$__ts|$__exit|$__cwd|$__cmd" | Add-Content -Path "${logPath}" -Encoding UTF8 -ErrorAction SilentlyContinue
+
+    $__cmd = $script:__BrainOS_pendingCommand
+    if (-not $__cmd) {
+        $__last = Get-History -Count 1 -ErrorAction SilentlyContinue
+        if ($__last -and $__last.Id -ne $script:__BrainOS_lastHistoryId) {
+            $script:__BrainOS_lastHistoryId = $__last.Id
+            $__cmd = $__last.CommandLine
+        }
+    }
+
+    if ($__cmd) {
+        $script:__BrainOS_pendingCommand = $null
+        $__cmd = $__cmd -replace '[|]', '\\|' -replace '[\\r\\n]+', ' '
+        "$__ts|$__exit|$__cwd|$__cmd" | Add-Content -Path "${EVENTS_LOG}" -Encoding UTF8 -ErrorAction SilentlyContinue
     }
 }
 
-$__BrainOS_existingPrompt = $null
+if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
+    Set-PSReadLineOption -AddToHistoryHandler {
+        param($line)
+        __BrainOS-RememberCommand $line
+    }
+}
+
+$script:__BrainOS_existingPrompt = $null
 if (Test-Path Function:\\prompt) {
-    $__BrainOS_existingPrompt = (Get-Item Function:\\prompt).ScriptBlock
+    $script:__BrainOS_existingPrompt = (Get-Item Function:\\prompt).ScriptBlock
 }
 function prompt {
     __BrainOS-Capture

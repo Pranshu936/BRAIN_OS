@@ -1,13 +1,30 @@
 import fs from "fs";
+import path from "path";
 import readline from "readline";
 
-import { EVENTS_LOG } from "./paths.js";
+import { EVENTS_LOG } from "../paths.js";
+import { insertTerminalEvent } from "./terminal.js";
+import { saveLastSeenTimestamp } from "./lastSeen.js";
 
 // How many bytes we have already consumed from the log file.
 let _cursor = 0;
+let _lastProcessedTimestamp = 0;
 
 // Reference to the fs.watch watcher so we can stop it on app quit.
 let _watcher = null;
+
+function ensureEventsLogFile() {
+    try {
+        const stat = fs.statSync(EVENTS_LOG);
+        if (stat.isDirectory()) {
+            fs.rmSync(EVENTS_LOG, { recursive: true, force: true });
+        }
+    } catch {}
+    if (!fs.existsSync(EVENTS_LOG)) {
+        fs.mkdirSync(path.dirname(EVENTS_LOG), { recursive: true });
+        fs.writeFileSync(EVENTS_LOG, "", "utf8");
+    }
+}
 
 /**
  * Parse a single raw log line into a structured event object.
@@ -35,15 +52,34 @@ function parseLine(line) {
         timestamp,
         exitCode: exitCode.trim(),
         cwd: cwd.trim(),
-        command: cmdParts.join("|").trim(),
+        command: cmdParts.join("|").replace(/\\\|/g, "|").trim(),
     };
+}
+
+function markProcessed(timestampMs) {
+    const numericTs = Number(timestampMs);
+    if (!Number.isFinite(numericTs) || numericTs <= _lastProcessedTimestamp) return;
+
+    _lastProcessedTimestamp = numericTs;
+    void saveLastSeenTimestamp(numericTs);
+}
+
+function processTerminalEvent(event, source) {
+    try {
+        const inserted = insertTerminalEvent(event);
+        if (inserted.changes > 0) {
+            markProcessed(event.timestamp);
+        }
+    } catch (err) {
+        console.error(`[BrainOS] ${source} callback threw:`, err.message);
+    }
 }
 
 /**
  * Read every new line that was appended to the log file since we last checked.
- * Fires onEvent for each valid parsed line.
+ * Fires  for each valid parsed line.
  */
-function drainNewLines(onEvent) {
+function drainNewLines() {
     let stat;
     try {
         stat = fs.statSync(EVENTS_LOG);
@@ -68,13 +104,7 @@ function drainNewLines(onEvent) {
     const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
     rl.on("line", (line) => {
         const event = parseLine(line);
-        if (event) {
-            try {
-                onEvent(event);
-            } catch (err) {
-                console.error("[BrainOS] onEvent callback threw:", err.message);
-            }
-        }
+        if (event) processTerminalEvent(event, "drainNewLines");
     });
 }
 
@@ -82,12 +112,13 @@ function drainNewLines(onEvent) {
  * Drain events that were written while the app was closed.
  * Call once at startup before starting the watcher.
  *
- * @param {(event: object) => void} onEvent
+ * @param {(event: object) => void} 
  * @param {number} [sinceMs]  Only replay events newer than this epoch-ms.
  *                            Pass 0 / omit to replay everything.
  */
-export function replayMissedEvents(onEvent, sinceMs = 0) {
+export function replayMissedEvents(sinceMs = 0) {
     return new Promise((resolve) => {
+        ensureEventsLogFile();
         if (!fs.existsSync(EVENTS_LOG)) {
             resolve();
             return;
@@ -100,11 +131,7 @@ export function replayMissedEvents(onEvent, sinceMs = 0) {
             const event = parseLine(line);
             if (!event) return;
             if (sinceMs && event.timestamp <= sinceMs) return;
-            try {
-                onEvent(event);
-            } catch (err) {
-                console.error("[BrainOS] replayMissedEvents callback threw:", err.message);
-            }
+            processTerminalEvent(event, "replayMissedEvents");
         });
 
         rl.on("close", () => {
@@ -123,15 +150,11 @@ export function replayMissedEvents(onEvent, sinceMs = 0) {
 /**
  * Start watching the events log for new terminal commands.
  *
- * @param {(event: object) => void} onEvent   Called for every new command.
+ * @param {(event: object) => void}    Called for every new command.
  * @returns {{ stop: () => void }}             Call stop() when the app quits.
  */
-export function startCommandWatcher(onEvent) {
-    // Ensure the log file exists so fs.watch doesn't throw
-    if (!fs.existsSync(EVENTS_LOG)) {
-        fs.mkdirSync(path.dirname(EVENTS_LOG), { recursive: true });
-        fs.writeFileSync(EVENTS_LOG, "", "utf8");
-    }
+export function startCommandWatcher() {
+    ensureEventsLogFile();
 
     // Set cursor to end so we only process lines written after this call
     // (replayMissedEvents should have been called before this)
@@ -141,11 +164,15 @@ export function startCommandWatcher(onEvent) {
         _cursor = 0;
     }
 
-    // fs.watch is very cheap — it uses inotify / kqueue / ReadDirectoryChangesW
-    // under the hood. No polling interval, no CPU usage when idle.
-    _watcher = fs.watch(EVENTS_LOG, { persistent: false }, (eventType) => {
-        if (eventType === "change") {
-            drainNewLines(onEvent);
+    const eventsDir = path.dirname(EVENTS_LOG);
+    const eventsFile = path.basename(EVENTS_LOG);
+
+    // Watch the directory so log rotation or file recreation doesn't detach us.
+    _watcher = fs.watch(eventsDir, { persistent: false }, (eventType, filename) => {
+        if (filename && filename.toString() !== eventsFile) return;
+        if (eventType === "change" || eventType === "rename") {
+            ensureEventsLogFile();
+            drainNewLines();
         }
     });
 
@@ -154,7 +181,7 @@ export function startCommandWatcher(onEvent) {
         // Attempt to re-attach after a short delay
         setTimeout(() => {
             stop();
-            startCommandWatcher(onEvent);
+            startCommandWatcher();
         }, 2000);
     });
 
@@ -189,4 +216,8 @@ export function rotateLog() {
     _cursor = 0;
 
     console.log(`[BrainOS] Log rotated to ${archive}`);
+}
+
+export function getLastProcessedTimestamp() {
+    return _lastProcessedTimestamp;
 }

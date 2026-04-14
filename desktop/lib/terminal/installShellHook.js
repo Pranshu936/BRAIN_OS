@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { ShellHooks, MARKER } from "./shellHooks.js";
-import { EVENTS_LOG, ensureBrainOsDir } from "./paths.js";
+import { EVENTS_LOG, ensureBrainOsDir } from "../paths.js";
 
 function appendHook(filePath, hookContent, create = true) {
     if (!fs.existsSync(filePath)) {
@@ -13,8 +13,7 @@ function appendHook(filePath, hookContent, create = true) {
 
     const content = fs.readFileSync(filePath, "utf8");
     if (content.includes(MARKER)) {
-        const hookFingerprint = hookContent.trim().split("\n")[1]?.trim() ?? "";
-        if (hookFingerprint && content.includes(hookFingerprint)) {
+        if (content.includes(hookContent.trim())) {
             return false; // Already up-to-date
         }
 
@@ -32,6 +31,7 @@ function appendHook(filePath, hookContent, create = true) {
 export async function installHook() {
     ensureBrainOsDir();
     if (!fs.existsSync(EVENTS_LOG)) {
+        fs.mkdirSync(path.dirname(EVENTS_LOG), { recursive: true });
         fs.writeFileSync(EVENTS_LOG, "", "utf8");
     }
 
@@ -53,7 +53,7 @@ export async function installHook() {
             profiles = await profiles;
         }
 
-        const snippet = hookDef.snippet(EVENTS_LOG);
+        const snippet = hookDef.snippet();
         for (const profile of profiles) {
             appendHook(profile, snippet);
         }

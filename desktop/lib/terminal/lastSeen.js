@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { LAST_SEEN_FILE } from "./paths.js";
+import { LAST_SEEN_FILE } from "../paths.js";
 
 export async function getLastSeenTimestamp() {
     try {

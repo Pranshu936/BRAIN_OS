@@ -1,43 +1,31 @@
-import { ipcMain, app, BrowserWindow } from "electron";
 import watcher from "@parcel/watcher";
 import os from "os";
 import fs from "fs";
 import path from "path";
+import { insertFileEvent } from "./file_event.js";
+import { BRAINOS_DIR } from "../paths.js";
 
 let subscription = null;
+let activeLogFile = null;
+let broadcastEvent = null;
 
-function getLogFile() {
-  return path.join(app.getPath("userData"), "file-activity.log");
+function defaultLogFile() {
+  return path.join(BRAINOS_DIR, "file-activity.log");
 }
 
-function broadcastToWindows(channel, data) {
-  BrowserWindow.getAllWindows().forEach((win) => {
-    if (!win.isDestroyed()) win.webContents.send(channel, data);
-  });
+function resolveLogFile() {
+  return activeLogFile || defaultLogFile();
 }
 
-function persistEvent(entry) {
-  fs.appendFile(getLogFile(), JSON.stringify(entry) + "\n", () => {});
+function normalizePath(inputPath) {
+  const resolved = path.resolve(inputPath);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
-function findNodeModuleDirs(rootPath, depth = 0) {
-  if (depth > 4) return [];
-  const results = [];
-  try {
-    const entries = fs.readdirSync(rootPath, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const fullPath = path.join(rootPath, entry.name);
-      if (entry.name === "node_modules") {
-        results.push(fullPath);
-      } else if (!entry.name.startsWith(".")) {
-        results.push(...findNodeModuleDirs(fullPath, depth + 1));
-      }
-    }
-  } catch {
-    // skip unreadable dirs
-  }
-  return results;
+function isPathInside(candidatePath, parentPath) {
+  const candidate = normalizePath(candidatePath);
+  const parent = normalizePath(parentPath);
+  return candidate === parent || candidate.startsWith(`${parent}${path.sep}`);
 }
 
 // ─── Platform-specific system dirs to ignore ─────────────────────────────────
@@ -105,16 +93,17 @@ function isNoisyFile(filePath) {
   );
 }
 
-export async function startGlobalWatcher() {
+export async function startGlobalWatcher(options = {}) {
   if (subscription) return;
 
   const home = os.homedir();
-  const LOG_DIR = path.dirname(getLogFile());
+  activeLogFile = options.logFile || defaultLogFile();
+  broadcastEvent = typeof options.broadcast === "function" ? options.broadcast : null;
+  const ignoredExactPaths = [resolveLogFile()].filter(fs.existsSync);
 
   const ignoreDirs = [
-    LOG_DIR,
+    BRAINOS_DIR,
     ...getSystemIgnoreDirs(home),
-    ...findNodeModuleDirs(home),
   ].filter(fs.existsSync);
 
   try {
@@ -126,9 +115,13 @@ export async function startGlobalWatcher() {
         events.forEach((event) => {
           // Runtime safety net — catches anything that slipped past ignore list
           const isIgnored = ignoreDirs.some((dir) =>
-            event.path.startsWith(dir)
+            isPathInside(event.path, dir)
           );
           if (isIgnored) return;
+
+          if (ignoredExactPaths.some((ignoredPath) => normalizePath(event.path) === normalizePath(ignoredPath))) {
+            return;
+          }
 
           // Filter noisy file types
           if (isNoisyFile(event.path)) return;
@@ -138,11 +131,17 @@ export async function startGlobalWatcher() {
             path: event.path,
             name: path.basename(event.path),
             dir: path.dirname(event.path),
-            time: new Date().toISOString(),
+            timestamp_ms: Date.now(),
           };
 
-          persistEvent(entry);
-          broadcastToWindows("watch:event", entry);
+          try {
+            insertFileEvent(entry);
+          } catch (err) {
+            console.error("[WATCHER DB ERROR]", err.message);
+          }
+          if (broadcastEvent) {
+            broadcastEvent("watch:event", entry);
+          }
         });
       },
       { ignore: ignoreDirs },
@@ -152,7 +151,9 @@ export async function startGlobalWatcher() {
     console.log(`[WATCHER] Ignoring ${ignoreDirs.length} directories`);
 
   } catch (err) {
+    subscription = null;
     console.error("[WATCHER] Failed to start:", err.message);
+    throw err;
   }
 }
 
@@ -160,6 +161,7 @@ export async function stopGlobalWatcher() {
   if (subscription) {
     await subscription.unsubscribe();
     subscription = null;
+    broadcastEvent = null;
     console.log("[WATCHER] Stopped");
   }
 }
@@ -173,37 +175,6 @@ function normalizeEvent(type) {
   }
 }
 
-export function watcherIPC() {
-  ipcMain.handle("watch:start", async () => {
-    await startGlobalWatcher();
-    return "Watcher started";
-  });
-
-  ipcMain.handle("watch:stop", async () => {
-    await stopGlobalWatcher();
-    return "Watcher stopped";
-  });
-
-  ipcMain.handle("watch:status", () => ({
-    running: subscription !== null,
-    platform: process.platform,
-    logFile: getLogFile(),
-  }));
-
-  ipcMain.handle("watch:get-logs", () => {
-    try {
-      return fs.readFileSync(getLogFile(), "utf-8")
-        .trim().split("\n")
-        .filter(Boolean)
-        .map((l) => JSON.parse(l))
-        .reverse();
-    } catch {
-      return [];
-    }
-  });
-
-  ipcMain.handle("watch:clear-logs", () => {
-    fs.writeFileSync(getLogFile(), "");
-    return "Logs cleared";
-  });
+export function isWatcherRunning() {
+  return subscription !== null;
 }
