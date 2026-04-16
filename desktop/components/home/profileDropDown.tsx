@@ -26,7 +26,6 @@ export function ProfileDropDown({ user, loading }: ProfileDropDownProps) {
 
     const handleLogout = async () => {
         const res = await window.electronAPI.auth.logout()
-        console.log("res form logout", res)
         if (res.success) {
             router.push("/login")
         }

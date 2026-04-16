@@ -1,20 +1,21 @@
-"use client";
+'use client';
+import Sidebar from "@/components/SideNavbar";
+import Navbar from "@/components/Navbar";
 
-import { usePathname } from "next/navigation";
-import LayoutWrapper from "@/components/layoutWrapper";
-
-export default function HomeLayout({
+export default function DesktopLayout({
     children,
 }: {
     children: React.ReactNode;
 }) {
-    const pathname = usePathname();
 
-    const hideSidebar = pathname === "/profile";
 
-    if (hideSidebar) {
-        return <div className="flex min-h-screen bg-[#09090b]">{children}</div>;
-    }
-
-    return <LayoutWrapper>{children}</LayoutWrapper>;
+    return (
+        <div className="flex h-screen bg-[#0a0c10] overflow-hidden">
+            <Sidebar />
+            <div className="flex-1 flex flex-col">
+                <Navbar />
+                {children}
+            </div>
+        </div>
+    )
 }

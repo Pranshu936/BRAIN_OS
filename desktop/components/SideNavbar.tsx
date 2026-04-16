@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Plus,
   MessageSquare,
@@ -9,10 +9,10 @@ import {
   FileText,
   StickyNote,
   Mic,
-  Image,
+  Image as ImageIcon,
   Download,
   Loader2,
-  Menu,
+  Brain,
 } from "lucide-react";
 import {
   Dialog,
@@ -25,120 +25,108 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
+import { useRouter, usePathname } from "next/navigation";
 
-interface NavProps {
-  activeTab: string;
-  setActiveTab: React.Dispatch<React.SetStateAction<string>>;
-}
+const Sidebar = () => {
+  const router = useRouter();
+  const pathname = usePathname();
 
-const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
+  const [activeTab, setActiveTab] = useState("");
+  const [fileLoading, setFileLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (pathname === "/") {
+      setActiveTab("home");
+    } else {
+      setActiveTab(pathname.slice(1));
+    }
+  }, [pathname]);
+
   const views = [
-    { id: "chat", label: "Chat", icon: MessageSquare },
-    { id: "timeline", label: "Timeline", icon: Calendar },
-    { id: "graph", label: "Knowledge Graph", icon: Share2 },
+    { id: "home", label: "Chat", icon: MessageSquare, path: "/" },
+    { id: "timeline", label: "Timeline", icon: Calendar, path: "/timeline" },
+    { id: "graph", label: "Knowledge Graph", icon: Share2, path: "/graph" },
   ];
 
   const memoryTypes = [
     { id: "docs", label: "Documents", icon: FileText, count: 420 },
     { id: "notes", label: "Notes", icon: StickyNote, count: 1205 },
     { id: "voice", label: "Voice Memos", icon: Mic, count: 85 },
-    { id: "images", label: "Images", icon: Image, count: 310 },
+    { id: "images", label: "Images", icon: ImageIcon, count: 310 },
   ];
-
-  const [files, setFiles] = useState<{ title: string; path: string; content: string }[] | null>(null);
-  const [fileLoading, setFileLoading] = useState<boolean>(false);
-  const [open, setOpen] = useState<boolean>(false);
 
   const requestDesktopAccess = async () => {
     if (!window.electronAPI) {
-      alert("Electron preload not loaded");
+      alert("Electron environment not detected.");
       return;
     }
-
     setFileLoading(true);
     try {
       const files = await window.electronAPI.files.getDesktopFiles();
-      setFiles(files);
-      console.log("Scraped Files:", files);
-
-      // Send to backend
-      if (files) {
-        const res = await window.electronAPI.notes.semanticInsert(files);
-        console.log("Backend Response:", res);
-        if (!res.success) throw new Error(res.message);
-      }
+      if (files) await window.electronAPI.notes.semanticInsert(files);
     } catch (error) {
-      console.error("Erorr from elctron", error);
+      console.error("Sync Error:", error);
     } finally {
       setFileLoading(false);
       setOpen(false);
     }
   };
 
+  const handleRedirect = (id: string, path: string) => {
+    setActiveTab(id);
+    router.push(path);
+  };
+
   return (
-    <aside className="fixed left-0 top-0 flex h-screen w-64 flex-col border-r border-zinc-800 bg-[#09090b] text-zinc-400">
-      {/* Brand Header */}
+    <aside className="flex h-screen w-64 flex-col border-r border-white/5 bg-[#0a0c10] text-zinc-400">
+      {/* Brand */}
       <div className="flex items-center gap-3 px-6 py-8">
-        <div className="flex h-8 w-8 items-center justify-center rounded bg-cyan-500 text-xs font-bold text-black shadow-[0_0_15px_rgba(6,182,212,0.5)]">
-          BOS
+        <div className="bg-cyan-400/20 p-2 rounded-lg">
+          <Brain className="w-5 h-5 text-cyan-400" />
         </div>
-        <h1 className="text-sm font-bold tracking-widest text-zinc-100">
-          BRAIN OS
-        </h1>
+        <div>
+          <h1 className="text-sm font-bold tracking-[0.2em] text-white uppercase">
+            Brain OS
+          </h1>
+          <p className="text-[9px] font-mono text-zinc-600 uppercase">
+            v2.4.0
+          </p>
+        </div>
       </div>
 
-      {/* Action Button */}
-      <div className="px-4 pb-8">
-        <button className="flex cursor-pointer w-full items-center justify-center gap-2 rounded-md bg-cyan-500 py-2.5 text-sm font-semibold text-black transition-transform hover:scale-[1.02] active:scale-[0.98]">
-          <Plus className="h-4 w-4 stroke-[3px]" />
+      {/* New Query */}
+      <div className="px-4 pb-6">
+        <button className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-950/20 py-2.5 text-sm font-medium text-cyan-400 transition-all hover:bg-cyan-950/40 active:scale-95">
+          <Plus size={16} strokeWidth={2.5} />
           New Query
         </button>
       </div>
 
-      {/* Navigation Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-4 space-y-8">
-        {/* Section: Views */}
+      {/* Navigation */}
+      <div className="flex-1 overflow-y-auto px-3 space-y-6 scrollbar-hide">
         <div>
-          <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-zinc-600">
             Views
           </p>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {views.map((item) => (
               <SidebarItem
                 key={item.id}
                 icon={item.icon}
                 label={item.label}
                 isActive={activeTab === item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleRedirect(item.id, item.path)}
               />
             ))}
           </div>
         </div>
 
-        {/* Section: Recent Memories */}
         <div>
-          <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">
-            Recent Memories
-          </p>
-          <ul className="space-y-3 px-4 text-sm font-medium">
-            <li className="cursor-pointer hover:text-zinc-200 transition-colors">
-              • Project Alpha Proposal
-            </li>
-            <li className="cursor-pointer hover:text-zinc-200 transition-colors">
-              • Q3 Financial Highlights
-            </li>
-            <li className="cursor-pointer hover:text-zinc-200 transition-colors">
-              • Startup Monetization Ideas
-            </li>
-          </ul>
-        </div>
-
-        {/* Section: Memory Types */}
-        <div>
-          <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">
+          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-zinc-600">
             Memory Types
           </p>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {memoryTypes.map((item) => (
               <SidebarItem
                 key={item.id}
@@ -154,40 +142,35 @@ const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
       </div>
 
       {/* Footer */}
-      <div className="mt-auto border-t border-zinc-800 p-2">
+      <div className="mt-auto border-t border-white/5 p-4 space-y-4">
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <button className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-zinc-800/50 transition-colors">
-              <Download className="h-4 w-4 text-zinc-500" />
+            <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-zinc-500 hover:bg-white/5 hover:text-zinc-200 transition-colors">
+              <Download size={14} />
               Import Data
             </button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-md border-zinc-800 bg-zinc-950 text-zinc-100">
+          <DialogContent className="border-white/10 bg-zinc-950 text-white">
             <DialogHeader>
-              <DialogTitle className="text-xl font-bold tracking-tight">
-                Allow Desktop Access
-              </DialogTitle>
-              <DialogDescription className="text-zinc-400 pt-2">
-                This app needs access to your Desktop files to continue. You
-                will be asked to select your Desktop folder.
+              <DialogTitle>Allow Desktop Access</DialogTitle>
+              <DialogDescription className="text-zinc-400">
+                Sync your local files with the Brain OS neural engine.
               </DialogDescription>
             </DialogHeader>
-
-            <DialogFooter className="mt-6 flex sm:justify-end gap-3">
+            <DialogFooter className="gap-2">
               <Button
                 variant="ghost"
                 onClick={() => setOpen(false)}
-                className="text-zinc-400 cursor-pointer hover:text-zinc-100 hover:bg-zinc-800"
+                className="text-zinc-400 hover:bg-zinc-900"
               >
                 Cancel
               </Button>
-
               <Button
                 onClick={requestDesktopAccess}
-                className="bg-cyan-500 cursor-pointer text-black hover:bg-cyan-400 font-semibold shadow-[0_0_15px_rgba(6,182,212,0.3)]"
+                className="bg-cyan-400 text-black hover:bg-cyan-500"
               >
                 {fileLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="animate-spin" size={16} />
                 ) : (
                   "Allow Access"
                 )}
@@ -200,28 +183,47 @@ const Sidebar = ({ activeTab, setActiveTab }: NavProps) => {
   );
 };
 
-// Helper Component for consistency
-const SidebarItem = ({ icon: Icon, label, count, isActive, onClick }) => (
-  <Button
+// Sub-component for Sidebar Items
+const SidebarItem = ({
+  icon: Icon,
+  label,
+  count,
+  isActive,
+  onClick,
+}: SidebarItemProps) => (
+  <button
     onClick={onClick}
-    variant="ghost"
     className={cn(
-      "flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-all",
+      "flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-all group",
       isActive
-        ? "bg-cyan-500/10 text-cyan-500"
-        : "text-zinc-500 hover:bg-zinc-800/50 hover:text-zinc-300",
+        ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/10"
+        : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
     )}
   >
     <div className="flex items-center gap-3">
       <Icon
-        className={cn("h-4 w-4", isActive ? "text-cyan-500" : "text-zinc-500")}
+        size={18}
+        className={cn(
+          isActive ? "text-cyan-400" : "text-zinc-600 group-hover:text-zinc-400"
+        )}
       />
       {label}
     </div>
-    {count && (
-      <span className="text-[10px] tabular-nums opacity-60">{count}</span>
+
+    {typeof count === "number" && (
+      <span className="text-[10px] font-mono opacity-40 tabular-nums">
+        {count}
+      </span>
     )}
-  </Button>
+  </button>
 );
+
+type SidebarItemProps = {
+  icon: React.ElementType;
+  label: string;
+  count?: number;
+  isActive: boolean;
+  onClick: () => void;
+};
 
 export default Sidebar;

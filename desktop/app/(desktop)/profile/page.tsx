@@ -1,152 +1,281 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
-    User, Shield, Activity, HardDrive,
-    Settings, LogOut, ChevronRight, Fingerprint
+    User, Mail, Fingerprint, Calendar, Key,
+    Database, FileText, Activity, Zap, Loader2,
+    Bell, RefreshCw, LogOut, Copy, Check
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-// --- Components ---
+export default function ProfilePage() {
+    const [mounted, setMounted] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const [edit, setEdit] = useState(false)
 
-// A simple card container to keep the UI consistent
-const Card = ({ children, title, icon: Icon }: { children: React.ReactNode, title: string, icon: any }) => (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-6 backdrop-blur-md">
-        <div className="mb-6 flex items-center gap-2 border-b border-zinc-800 pb-4">
-            <Icon className="h-4 w-4 text-cyan-500" />
-            <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-500">{title}</h3>
-        </div>
-        {children}
-    </div>
-);
 
-// A simple data row for details
-const InfoRow = ({ label, value }: { label: string, value: string }) => (
-    <div className="flex justify-between py-2 text-sm">
-        <span className="text-zinc-500">{label}</span>
-        <span className="font-medium text-zinc-200">{value}</span>
-    </div>
-);
+    // --- Sync States ---
+    const [isSyncing, setIsSyncing] = useState(false);
+    const [isSynced, setIsSynced] = useState(false);
 
-const UserProfile = () => {
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    const handleCopy = (text: string) => {
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+
+    // --- Sync Logic ---
+    const handleSync = async () => {
+        if (isSynced || isSyncing) return;
+
+        setIsSyncing(true);
+        // Simulate a neural data sync (2 seconds)
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        setIsSyncing(false);
+        setIsSynced(true);
+
+        // Reset sync status after 5 seconds to allow re-syncing new data
+        setTimeout(() => setIsSynced(false), 5000);
+    };
+
+    if (!mounted) return null;
+
     return (
-        <div className="min-h-screen flex-1 items-center justify-center bg-[#09090b] p-8 text-zinc-300">
+        <div className="min-h-screen bg-[#0a0a0b] text-zinc-400 p-8 md:p-12 overflow-y-auto selection:bg-cyan-500/30">
+            <div className="max-w-4xl mx-auto space-y-8">
 
-            {/* Header Section */}
-            <header className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-white">System Profile</h1>
-                    <p className="text-zinc-500">Manage your neural identity and system permissions.</p>
-                </div>
-                <div className="flex gap-3">
-                    <Button variant="outline" className="border-zinc-800 hover:bg-zinc-800">
-                        <Settings className="mr-2 h-4 w-4" /> Edit Profile
-                    </Button>
-                    <Button className="bg-cyan-500 text-black hover:bg-cyan-400 font-bold">
-                        <LogOut className="mr-2 h-4 w-4" /> Terminate
-                    </Button>
-                </div>
-            </header>
-
-            {/* Main Grid Layout */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-
-                {/* Left Column: Identity (4/12) */}
-                <div className="lg:col-span-4">
-                    <Card title="Neural Identity" icon={User}>
-                        <div className="flex flex-col items-center text-center">
-                            <div className="relative mb-4 h-28 w-28 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 p-1 shadow-[0_0_30px_rgba(6,182,212,0.2)]">
-                                <div className="h-full w-full rounded-full bg-[#09090b] flex items-center justify-center overflow-hidden">
-                                    <User className="h-12 w-12 text-zinc-700" />
-                                </div>
-                            </div>
-                            <h2 className="text-xl font-bold text-white">Alex Rivera</h2>
-                            <p className="text-cyan-500 text-sm font-mono mb-6">ID: BOS-992-ALPHA</p>
-
-                            <div className="w-full space-y-1">
-                                <InfoRow label="Access Level" value="Administrator" />
-                                <InfoRow label="Region" value="North America" />
-                                <InfoRow label="Status" value="Online" />
-                            </div>
+                {/* Header Section */}
+                <header className="flex items-end gap-6 mb-12">
+                    <div className="relative group">
+                        <div className="absolute inset-0 bg-cyan-500/20 blur-2xl rounded-full group-hover:bg-cyan-500/30 transition-all" />
+                        <div className="relative w-24 h-24 rounded-[32px] bg-[#12141a] border border-white/10 flex items-center justify-center overflow-hidden">
+                            <User size={40} className="text-zinc-700" />
                         </div>
-                    </Card>
+                        <button className="absolute bottom-0 right-0 p-2 bg-cyan-400 rounded-xl text-black shadow-lg hover:scale-110 transition-transform">
+                            <Plus size={14} strokeWidth={3} />
+                        </button>
+                    </div>
+                    <div className="pb-2">
+                        <h1 className="text-3xl font-bold text-white tracking-tight">System Profile</h1>
+                        <p className="text-zinc-500 font-mono text-xs uppercase tracking-[0.2em] mt-1">Configuration & Neural Identity</p>
+                    </div>
+                </header>
+
+                {/* Stats Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <QuickStat icon={<Database />} label="Memories" value="12,402" color="text-cyan-400" />
+                    <QuickStat icon={<FileText />} label="Docs Indexed" value="842" color="text-blue-400" />
+                    <QuickStat icon={<Activity />} label="Queries" value="3,105" color="text-emerald-400" />
+                    <QuickStat icon={<Zap />} label="Last Active" value="Just now" color="text-amber-400" />
                 </div>
 
-                {/* Center Column: System Stats (5/12) */}
-                <div className="lg:col-span-5">
-                    <Card title="System Performance" icon={Activity}>
-                        <div className="space-y-8">
-                            {/* Progress Bar Item */}
-                            <div>
-                                <div className="mb-2 flex justify-between text-xs font-mono">
-                                    <span>NEURAL SYNC COHERENCE</span>
-                                    <span className="text-cyan-400">94%</span>
-                                </div>
-                                <div className="h-2 w-full rounded-full bg-zinc-800">
-                                    <div className="h-full w-[94%] rounded-full bg-cyan-500 shadow-[0_0_15px_rgba(6,182,212,0.4)]" />
-                                </div>
-                            </div>
+                {/* Main Configuration Card */}
+                <div className="rounded-[32px] bg-[#12141a]/50 border border-white/5 p-8 shadow-2xl backdrop-blur-xl">
 
-                            {/* Memory Usage Item */}
-                            <div>
-                                <div className="mb-2 flex justify-between text-xs font-mono">
-                                    <span>MEMORY LOAD (2.4TB)</span>
-                                    <span className="text-purple-400">62%</span>
-                                </div>
-                                <div className="h-2 w-full rounded-full bg-zinc-800">
-                                    <div className="h-full w-[62%] rounded-full bg-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.4)]" />
-                                </div>
-                            </div>
-
-                            {/* Grid of Mini-Stats */}
-                            <div className="grid grid-cols-2 gap-4 pt-2">
-                                <div className="rounded-lg bg-zinc-800/20 p-4 border border-zinc-800/50">
-                                    <div className="flex items-center gap-2 text-zinc-500 text-[10px] font-bold uppercase mb-1">
-                                        <HardDrive className="h-3 w-3" /> Storage
+                    <div className="grid md:grid-cols-2 gap-12">
+                        {/* Left Column: Personal & Account */}
+                        <div className="space-y-10">
+                            <section className="space-y-6">
+                                <h3 className="text-[10px] font-bold text-zinc-600 tracking-[0.3em] uppercase">Personal Identity</h3>
+                                <div className="space-y-4">
+                                    <div className="space-y-2">
+                                        <label className="text-xs text-zinc-500 ml-1">Full Name</label>
+                                        <input
+                                            type="text"
+                                            disabled={!edit}
+                                            defaultValue="Alex Rivera"
+                                            className={`w-full bg-white/[0.03] border border-white/5 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all ${!edit ? "cursor-not-allowed" : ""}`}
+                                        />
                                     </div>
-                                    <p className="text-lg font-bold text-zinc-100 italic">Optimized</p>
-                                </div>
-                                <div className="rounded-lg bg-zinc-800/20 p-4 border border-zinc-800/50">
-                                    <div className="flex items-center gap-2 text-zinc-500 text-[10px] font-bold uppercase mb-1">
-                                        <Fingerprint className="h-3 w-3" /> Biometrics
+                                    <div className="space-y-2">
+                                        <label className="text-xs text-zinc-500 ml-1">Email Address</label>
+                                        <div className="relative">
+                                            <input
+                                                type="email"
+                                                readOnly
+                                                defaultValue="alex.rivera@synapse.io"
+                                                className={`w-full bg-white/[0.01] border border-white/5 rounded-xl px-4 py-3 text-zinc-500 cursor-not-allowed`}
+                                            />
+                                            <Mail className="absolute right-4 top-3.5 text-zinc-700" size={16} />
+                                        </div>
                                     </div>
-                                    <p className="text-lg font-bold text-zinc-100 italic">Secure</p>
                                 </div>
-                            </div>
-                        </div>
-                    </Card>
-                </div>
+                            </section>
 
-                {/* Right Column: Quick Links (3/12) */}
-                <div className="lg:col-span-3">
-                    <Card title="Security Protocols" icon={Shield}>
-                        <div className="flex flex-col gap-2">
-                            <SecurityButton label="Two-Factor Auth" active />
-                            <SecurityButton label="Neural Encryption" active />
-                            <SecurityButton label="Auto-Wipe Mode" active={false} />
+                            <section className="space-y-6">
+                                <h3 className="text-[10px] font-bold text-zinc-600 tracking-[0.3em] uppercase">Technical Details</h3>
+                                <div className="space-y-3">
+                                    <div className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.02] border border-white/5">
+                                        <div className="flex items-center gap-3">
+                                            <Fingerprint size={18} className="text-zinc-600" />
+                                            <div>
+                                                <p className="text-xs text-zinc-500 uppercase font-mono">User ID</p>
+                                                <p className="text-sm text-zinc-300 font-mono">BRN-8829-XQ</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={() => handleCopy("BRN-8829-XQ")}
+                                            className="p-2 hover:bg-white/5 rounded-lg transition-colors"
+                                        >
+                                            {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                                        </button>
+                                    </div>
+                                    <div className="flex items-center gap-3 p-4 rounded-2xl bg-white/[0.02] border border-white/5">
+                                        <Calendar size={18} className="text-zinc-600" />
+                                        <div>
+                                            <p className="text-xs text-zinc-500 uppercase font-mono">Joined</p>
+                                            <p className="text-sm text-zinc-300">October 14, 2025</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
-                        <div className="mt-6 rounded-lg bg-cyan-500/5 p-4 border border-cyan-500/10 text-xs text-cyan-500/80 leading-relaxed">
-                            <strong>Tip:</strong> Your system sync was last verified 14 minutes ago.
-                        </div>
-                    </Card>
-                </div>
 
+                        {/* Right Column: Settings & Security */}
+                        <div className="space-y-10">
+                            <section className="space-y-6">
+                                <h3 className="text-[10px] font-bold text-zinc-600 tracking-[0.3em] uppercase">Neural Preferences</h3>
+                                <div className="space-y-2">
+                                    <ToggleItem icon={<Bell size={18} />} label="Notifications" description="Neural sync alerts" />
+                                    {/* Updated Sync Section */}
+                                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-4">
+                                        <div className="flex items-center gap-4">
+                                            <div className="text-zinc-600"><RefreshCw size={18} /></div>
+                                            <div className="flex-1">
+                                                <p className="text-sm font-medium text-zinc-200">Cloud Sync</p>
+                                                <p className="text-[11px] text-zinc-600">Manual neural backup to encrypted cloud</p>
+                                            </div>
+                                        </div>
+                                        <Button
+                                            onClick={handleSync}
+                                            disabled={isSyncing || isSynced}
+                                            className={cn(
+                                                "w-full h-10 rounded-xl transition-all duration-300 font-bold text-xs uppercase tracking-widest",
+                                                isSynced
+                                                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                                    : "bg-cyan-400 text-black hover:bg-cyan-300 disabled:opacity-50"
+                                            )}
+                                        >
+                                            {isSyncing ? (
+                                                <span className="flex items-center gap-2">
+                                                    <Loader2 size={14} className="animate-spin" />
+                                                    Syncing Synapses...
+                                                </span>
+                                            ) : isSynced ? (
+                                                <span className="flex items-center gap-2">
+                                                    <Check size={14} />
+                                                    Data Encrypted & Synced
+                                                </span>
+                                            ) : (
+                                                "Initiate Sync"
+                                            )}
+                                        </Button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section className="space-y-6">
+                                <h3 className="text-[10px] font-bold text-zinc-600 tracking-[0.3em] uppercase">Security</h3>
+                                <div className="grid grid-cols-1 gap-3">
+                                    <button className="flex items-center justify-between w-full p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-all group">
+                                        <div className="flex items-center gap-3">
+                                            <Key size={18} className="text-zinc-500 group-hover:text-cyan-400 transition-colors" />
+                                            <span className="text-sm font-medium text-zinc-300">Rotate Access Key</span>
+                                        </div>
+                                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-800 group-hover:bg-cyan-400" />
+                                    </button>
+                                    <button className="flex items-center gap-3 w-full p-4 rounded-2xl bg-red-500/5 border border-red-500/10 text-red-400 hover:bg-red-500/10 transition-all text-sm font-medium">
+                                        <LogOut size={18} />
+                                        Terminate All Sessions
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     );
-};
+}
 
-// Sub-component for security buttons
-const SecurityButton = ({ label, active }: { label: string, active: boolean }) => (
-    <button className="flex w-full items-center justify-between rounded-md p-3 text-left transition-colors hover:bg-zinc-800 group">
-        <span className="text-sm font-medium">{label}</span>
-        <div className="flex items-center gap-2">
-            <span className={`text-[10px] ${active ? 'text-emerald-500' : 'text-zinc-600'}`}>
-                {active ? 'ON' : 'OFF'}
-            </span>
-            <ChevronRight className="h-3 w-3 text-zinc-600 group-hover:text-zinc-400" />
+// Helper Sub-components
+function QuickStat({ icon, label, value, color }: any) {
+    return (
+        <div className="bg-[#12141a] border border-white/5 p-5 rounded-2xl flex flex-col gap-3 group hover:border-white/10 transition-all">
+            <div className={cn("p-2 bg-white/5 w-fit rounded-lg", color)}>{React.cloneElement(icon, { size: 16 })}</div>
+            <div>
+                <p className="text-2xl font-bold text-white tracking-tight">{value}</p>
+                <p className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest mt-1">{label}</p>
+            </div>
         </div>
-    </button>
-);
+    );
+}
 
-export default UserProfile;
+interface ToggleProps {
+    icon: React.ReactNode;
+    label: string;
+    description: string;
+    initialState?: boolean;
+    onChange?: (enabled: boolean) => void;
+}
+
+function ToggleItem({ icon, label, description, initialState = false, onChange }: ToggleProps) {
+    const [enabled, setEnabled] = useState(initialState);
+
+    const toggle = () => {
+        const newState = !enabled;
+        setEnabled(newState);
+        if (onChange) {
+            onChange(newState);
+        }
+    };
+
+    return (
+        <div className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.04] transition-all">
+            <div className="flex items-center gap-4">
+                <div className="text-zinc-600">{icon}</div>
+                <div>
+                    <p className="text-sm font-medium text-zinc-200">{label}</p>
+                    <p className="text-[11px] text-zinc-600">{description}</p>
+                </div>
+            </div>
+
+            {/* Switch Button */}
+            <button
+                onClick={toggle}
+                type="button"
+                role="switch"
+                aria-checked={enabled}
+                className={cn(
+                    "w-10 h-5 rounded-full relative transition-all duration-300 outline-none focus:ring-2 focus:ring-cyan-500/20",
+                    enabled ? "bg-cyan-500/20" : "bg-zinc-800"
+                )}
+            >
+                <div
+                    className={cn(
+                        "absolute top-1 w-3 h-3 rounded-full transition-all duration-300 ease-in-out",
+                        enabled
+                            ? "bg-cyan-400 left-[24px] shadow-[0_0_8px_#22d3ee]"
+                            : "bg-zinc-600 left-1"
+                    )}
+                />
+            </button>
+        </div>
+    );
+}
+
+function Plus({ size, strokeWidth }: any) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+    );
+}

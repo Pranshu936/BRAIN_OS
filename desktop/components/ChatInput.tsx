@@ -7,14 +7,15 @@ import {
   SendHorizontal,
   X,
   FileText,
-  Search,
-  ExternalLink,
-  ChevronRight,
+  Lightbulb,
+  Brain,
+  Sparkles,
   Loader2,
   CheckCircle2,
 } from "lucide-react";
 import { Input } from "./ui/input";
 import { checkDocType } from "@/lib/docType";
+import { cn } from "@/lib/utils";
 
 interface SearchResult {
   id: string,
@@ -165,134 +166,99 @@ export default function ChatInput() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-40px)] w-full max-w-4xl mx-auto relative pt-16">
-      {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-hide mb-32">
-        {messages.length === 0 && (
-          <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50 bg-[#09090b]">
-            <div className="h-16 w-16 rounded-2xl bg-zinc-900 flex items-center justify-center border border-zinc-800">
-              <Search className="h-8 w-8 text-cyan-500" />
-            </div>
-            <div>
-              <h3 className="text-xl font-semibold text-white">Brain OS Chat</h3>
-              <p className="text-zinc-400 max-w-xs">
-                Upload files to index them or ask questions to search your memories.
-              </p>
-            </div>
-          </div>
-        )}
+    <main className="flex-1 flex flex-col relative bg-[#0a0c10]/50 backdrop-blur-md overflow-hidden font-sans">
+      {/* Background radial glow */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(circle_at_center,rgba(20,40,50,0.15)_0%,transparent_70%)] pointer-events-none" />
 
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex ${message.role === "user" ? "justify-end" : "justify-start"
-              }`}
-          >
-            <div
-              className={`max-w-[85%] rounded-2xl p-4 ${message.role === "user"
-                ? "bg-cyan-500 text-black font-medium"
-                : message.status === "success"
-                  ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
-                  : "bg-zinc-900 border border-zinc-800 text-zinc-100"
-                }`}
-            >
-              <div className="flex items-start gap-3">
-                {message.status === "success" && <CheckCircle2 className="h-4 w-4 mt-0.5" />}
-                <p className="text-sm leading-relaxed">{message.content}</p>
+      <div className="flex-1 overflow-y-auto p-6 pt-10 pb-52 scrollbar-hide">
+        {messages.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center max-w-2xl mx-auto animate-in fade-in duration-700">
+            {/* Brain Icon with Orbiting Dots */}
+            <div className="relative mb-8 group">
+              <div className="absolute inset-0 bg-cyan-500/10 blur-[60px] rounded-full scale-150" />
+              <div className="relative z-10 w-24 h-24 bg-[#0f1115] border border-white/5 rounded-[32px] flex items-center justify-center shadow-2xl">
+                <Brain className="w-10 h-10 text-cyan-400/60" />
               </div>
+              {/* Orbits */}
+              <div className="absolute top-[-10px] right-[-10px] w-3 h-3 bg-cyan-700/40 rounded-full blur-[1px]" />
+              <div className="absolute bottom-[20px] left-[-20px] w-2 h-2 bg-cyan-400/60 rounded-full" />
+            </div>
 
-              {message.results && message.results.length > 0 && (
-                <div className="mt-4 space-y-3">
-                  {message.results.map((result, idx) => (
-                    <div
-                      key={idx}
-                      className="group relative overflow-hidden rounded-xl border border-white/5 bg-white/5 p-3 hover:bg-white/10 transition-all duration-300"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-cyan-500" />
-                          <span className="text-xs font-bold text-zinc-200 truncate max-w-[200px]">
-                            {result.title}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-                            {Math.round(result.similarity * 100)}% Match
-                          </span>
-                        </div>
-                      </div>
+            <h2 className="text-5xl font-bold text-white mb-4 tracking-tight">Brain OS Chat</h2>
+            <p className="text-zinc-500 text-lg mb-12 max-w-md font-light">
+              Upload files to index them or ask questions to search your memories.
+            </p>
 
-                      {result.summary && (
-                        <p className="text-xs text-zinc-400 line-clamp-2 italic mb-2">
-                          "{result.summary}"
-                        </p>
-                      )}
-
-                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
-                        <span className="text-[10px] text-zinc-500 truncate max-w-[250px]">
-                          {result.path}
-                        </span>
-                        <button onClick={() => handleFileOpen(result.path)} className="flex items-center cursor-pointer gap-1 text-[10px] text-cyan-500 hover:text-cyan-400 transition-colors">
-                          Open <ExternalLink className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-xl px-4">
+              <SuggestionCard
+                icon={<Lightbulb size={18} className="text-cyan-400" />}
+                title="Summarize my week"
+                desc="Analysis from all connected timelines"
+                onClick={() => setText("Summarize my week")}
+              />
+              <SuggestionCard
+                icon={<Sparkles size={18} className="text-cyan-400" />}
+                title="Draft memory response"
+                desc="Synthesize from latest research docs"
+                onClick={() => setText("Draft memory response")}
+              />
             </div>
           </div>
-        ))}
-
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center gap-3">
-              <Loader2 className="h-4 w-4 animate-spin text-cyan-500" />
-              <span className="text-sm text-zinc-400">Processing...</span>
-            </div>
+        ) : (
+          <div className="max-w-4xl mx-auto space-y-8 animate-in slide-in-from-bottom-4 duration-500">
+            {messages.map((m) => (
+              <div key={m.id} className={cn("flex w-full", m.role === "user" ? "justify-end" : "justify-start")}>
+                <div className={cn(
+                  "max-w-[85%] px-6 py-4 rounded-[24px]",
+                  m.role === "user" ? "bg-cyan-500 text-[#050505] font-medium shadow-[0_0_20px_rgba(6,182,212,0.2)]" : "bg-white/[0.03] border border-white/10 text-zinc-100 backdrop-blur-md"
+                )}>
+                  <div className="flex items-start gap-3">
+                    {m.status === "success" && <CheckCircle2 size={16} className="text-emerald-400 mt-1" />}
+                    <p className="text-[15px] leading-relaxed">{m.content}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {isLoading && (
+              <div className="flex justify-start">
+                <div className="bg-white/[0.03] border border-white/5 rounded-full px-4 py-2 flex items-center gap-3">
+                  <Loader2 size={14} className="animate-spin text-cyan-400" />
+                  <span className="text-[10px] text-zinc-500 font-mono tracking-widest uppercase">Thinking</span>
+                </div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
           </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Area */}
-      <div className="fixed bottom-0 left-0 lg:left-64 right-0 p-4 space-y-3 bg-[#09090b]/80 backdrop-blur-xl border-t border-zinc-800/50">
-        <div className="max-w-4xl mx-auto w-full">
-          {/* FILE PREVIEW */}
+      {/* Input Module */}
+      <div className="absolute bottom-0 left-0 right-0 p-8 pointer-events-none">
+        <div className="max-w-3xl mx-auto w-full pointer-events-auto">
           {uploadedFile && (
-            <div className="flex items-center justify-between rounded-lg border border-[#1F1F22] bg-[#0F0F11] px-4 py-2 mb-3">
-              <div className="flex items-center gap-3 overflow-hidden">
-                <FileText className="h-5 w-5 text-[#00CFD5]" />
-                <div className="overflow-hidden">
-                  <p className="truncate text-sm text-white">{uploadedFile.name}</p>
-                  <p className="text-xs text-gray-400">
-                    {(uploadedFile.size / 1024).toFixed(1)} KB
-                  </p>
-                </div>
+            <div className="flex items-center justify-between rounded-xl border border-cyan-500/20 bg-cyan-950/20 px-4 py-2 mb-3">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-cyan-400" />
+                <span className="text-xs text-white truncate max-w-[200px]">{uploadedFile.name}</span>
               </div>
-              <button onClick={() => setUploadedFile(null)}>
-                <X className="h-4 w-4 text-gray-400 hover:text-red-400" />
-              </button>
+              <button onClick={() => setUploadedFile(null)} className="text-zinc-500 hover:text-white"><X size={14} /></button>
             </div>
           )}
 
-          {/* INPUT */}
-          <div className="rounded-xl border border-[#1F1F22] bg-[#121214] p-4 shadow-2xl focus-within:border-cyan-500/50 transition-colors">
+          <div className="rounded-[24px] border border-white/10 bg-[#12141a]/90 backdrop-blur-3xl p-4 pl-6 shadow-2xl relative overflow-hidden group">
+            {/* Input Inner Glow */}
+            <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/[0.02] to-transparent pointer-events-none" />
+
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
+              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), handleSend())}
               placeholder="Message your brain..."
               rows={1}
-              className="w-full resize-none bg-transparent text-white outline-none placeholder:text-zinc-600"
+              className="w-full bg-transparent text-white text-[16px] placeholder:text-zinc-600 outline-none resize-none py-2"
             />
 
-            <div className="mt-4 flex justify-between items-center">
+            <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
               <div className="flex gap-5">
                 <FileInput
                   id="file"
@@ -317,22 +283,20 @@ export default function ChatInput() {
                 />
               </div>
 
-              <button
-                onClick={handleSend}
-                disabled={(!uploadedFile && !text.trim()) || isLoading}
-                className="h-10 w-10 cursor-pointer flex items-center justify-center rounded-lg bg-white text-black disabled:opacity-40 transition-all hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(255,255,255,0.2)]"
-              >
-                {isLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <SendHorizontal className="h-5 w-5 -rotate-45" />
-                )}
-              </button>
+              <div className="flex items-center gap-4">
+                <button
+                  onClick={() => handleSend()}
+                  disabled={(!text.trim() && !uploadedFile) || isLoading}
+                  className="h-10 w-10 flex items-center justify-center rounded-xl bg-cyan-400 text-black hover:bg-cyan-300 transition-all disabled:opacity-20 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
+                >
+                  <SendHorizontal size={18} />
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -366,3 +330,11 @@ function FileInput({
     </label>
   );
 }
+
+const SuggestionCard = ({ icon, title, desc, onClick }: any) => (
+  <button onClick={onClick} className="flex flex-col text-left p-5 rounded-2xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.04] hover:border-white/10 transition-all group">
+    <div className="mb-3 p-2 bg-white/[0.03] w-fit rounded-lg">{icon}</div>
+    <h4 className="text-white text-sm font-semibold mb-1">{title}</h4>
+    <p className="text-xs text-zinc-500 leading-snug">{desc}</p>
+  </button>
+);

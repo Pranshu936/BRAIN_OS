@@ -26,3 +26,4 @@ export const DATABASE = path.join(BRAINOS_DIR, "Database", "brainos.db");
 export function ensureBrainOsDir() {
     fs.mkdirSync(BRAINOS_DIR, { recursive: true });
 }
+
