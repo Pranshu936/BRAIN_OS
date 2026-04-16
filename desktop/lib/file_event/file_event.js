@@ -14,16 +14,6 @@ if (!fs.existsSync(dbDir)) {
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
 
-function tableExists(name) {
-    const row = db.prepare(`
-        SELECT name
-        FROM sqlite_master
-        WHERE type IN ('table', 'view') AND name = ?
-    `).get(name);
-
-    return Boolean(row);
-}
-
 // Initialize the table
 db.exec(`
     CREATE TABLE IF NOT EXISTS file_events (
@@ -36,41 +26,6 @@ db.exec(`
         recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
 `);
-
-if (tableExists("file_event")) {
-    db.exec(`
-        INSERT OR IGNORE INTO file_events (
-            id,
-            type,
-            path,
-            name,
-            dir,
-            timestamp_ms,
-            recorded_at
-        )
-        SELECT
-            id,
-            type,
-            path,
-            name,
-            dir,
-            COALESCE(CAST(strftime('%s', time) AS INTEGER) * 1000, CAST(unixepoch('now') AS INTEGER) * 1000),
-            COALESCE(time, CURRENT_TIMESTAMP)
-        FROM file_event
-    `);
-}
-
-function buildFileEventId(event) {
-    if (event.id) return event.id;
-
-    const raw = [
-        event.type ?? "",
-        event.path ?? "",
-        event.timestamp_ms ?? event.time ?? "",
-    ].join("|");
-
-    return crypto.createHash("sha1").update(raw).digest("hex");
-}
 
 /**
  * Insert a file event into the database.
@@ -90,7 +45,7 @@ export function insertFileEvent(event) {
         throw new Error("file event requires a valid timestamp_ms");
     }
 
-    const eventId = buildFileEventId(event);
+    const eventId = crypto.randomUUID();
 
     const stmt = db.prepare(`
         INSERT OR IGNORE INTO file_events (id, type, path, name, dir, timestamp_ms)
@@ -139,6 +94,25 @@ export function readFileEvents(limit = 100, offset = 0) {
     `);
 
     return stmt.all(limit, offset);
+}
+
+export function lastFileEvent() {
+    const stmt = db.prepare(`
+        SELECT
+            id,
+            type,
+            path,
+            name,
+            dir,
+            timestamp_ms,
+            datetime(timestamp_ms / 1000, 'unixepoch') AS time,
+            recorded_at
+        FROM file_events
+        ORDER BY timestamp_ms DESC
+        LIMIT 1
+    `);
+
+    return stmt.get();
 }
 
 // Ensure clean shutdown

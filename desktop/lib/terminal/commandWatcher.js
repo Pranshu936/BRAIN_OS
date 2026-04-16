@@ -64,10 +64,11 @@ function markProcessed(timestampMs) {
     void saveLastSeenTimestamp(numericTs);
 }
 
-function processTerminalEvent(event, source) {
+function processTerminalEvent(event, source, onEvent) {
     try {
         const inserted = insertTerminalEvent(event);
         if (inserted.changes > 0) {
+            onEvent?.(event);
             markProcessed(event.timestamp);
         }
     } catch (err) {
@@ -79,7 +80,7 @@ function processTerminalEvent(event, source) {
  * Read every new line that was appended to the log file since we last checked.
  * Fires  for each valid parsed line.
  */
-function drainNewLines() {
+function drainNewLines(onEvent) {
     let stat;
     try {
         stat = fs.statSync(EVENTS_LOG);
@@ -104,7 +105,7 @@ function drainNewLines() {
     const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
     rl.on("line", (line) => {
         const event = parseLine(line);
-        if (event) processTerminalEvent(event, "drainNewLines");
+        if (event) processTerminalEvent(event, "drainNewLines", onEvent);
     });
 }
 
@@ -116,7 +117,10 @@ function drainNewLines() {
  * @param {number} [sinceMs]  Only replay events newer than this epoch-ms.
  *                            Pass 0 / omit to replay everything.
  */
-export function replayMissedEvents(sinceMs = 0) {
+export function replayMissedEvents(options = {}) {
+    const { lastSeen: sinceMs = 0, onEvent } =
+        typeof options === "number" ? { lastSeen: options } : options;
+
     return new Promise((resolve) => {
         ensureEventsLogFile();
         if (!fs.existsSync(EVENTS_LOG)) {
@@ -131,7 +135,7 @@ export function replayMissedEvents(sinceMs = 0) {
             const event = parseLine(line);
             if (!event) return;
             if (sinceMs && event.timestamp <= sinceMs) return;
-            processTerminalEvent(event, "replayMissedEvents");
+            processTerminalEvent(event, "replayMissedEvents", onEvent);
         });
 
         rl.on("close", () => {
@@ -153,7 +157,7 @@ export function replayMissedEvents(sinceMs = 0) {
  * @param {(event: object) => void}    Called for every new command.
  * @returns {{ stop: () => void }}             Call stop() when the app quits.
  */
-export function startCommandWatcher() {
+export function startCommandWatcher({ onEvent } = {}) {
     ensureEventsLogFile();
 
     // Set cursor to end so we only process lines written after this call
@@ -172,7 +176,7 @@ export function startCommandWatcher() {
         if (filename && filename.toString() !== eventsFile) return;
         if (eventType === "change" || eventType === "rename") {
             ensureEventsLogFile();
-            drainNewLines();
+            drainNewLines(onEvent);
         }
     });
 
@@ -181,7 +185,7 @@ export function startCommandWatcher() {
         // Attempt to re-attach after a short delay
         setTimeout(() => {
             stop();
-            startCommandWatcher();
+            startCommandWatcher({ onEvent });
         }, 2000);
     });
 

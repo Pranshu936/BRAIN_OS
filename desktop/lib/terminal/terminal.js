@@ -14,16 +14,6 @@ if (!fs.existsSync(dbDir)) {
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
 
-function tableExists(name) {
-    const row = db.prepare(`
-        SELECT name
-        FROM sqlite_master
-        WHERE type IN ('table', 'view') AND name = ?
-    `).get(name);
-
-    return Boolean(row);
-}
-
 // Initialize the table
 db.exec(`
     CREATE TABLE IF NOT EXISTS terminal_events (
@@ -36,29 +26,6 @@ db.exec(`
         user_id TEXT
     )
 `);
-
-if (tableExists("terminal_context")) {
-    db.exec(`
-        INSERT OR IGNORE INTO terminal_events (
-            id,
-            command,
-            exit_code,
-            cwd,
-            timestamp_ms,
-            recorded_at,
-            user_id
-        )
-        SELECT
-            id,
-            command,
-            exit_code,
-            cwd,
-            COALESCE(CAST(strftime('%s', timestamp) AS INTEGER) * 1000, CAST(unixepoch('now') AS INTEGER) * 1000),
-            COALESCE(timestamp, CURRENT_TIMESTAMP),
-            user_id
-        FROM terminal_context
-    `);
-}
 
 function buildTerminalEventId(event) {
     if (event.id) return event.id;
@@ -84,7 +51,7 @@ function buildTerminalEventId(event) {
  * @returns {Object} The inserted event with its ID
  */
 export function insertTerminalEvent(event) {
-    const { id, command, cwd, user_id } = event;
+    const { command, cwd, user_id } = event;
     const exit_code = event.exit_code ?? event.exitCode;
     const timestamp_ms = event.timestamp_ms ?? event.timestamp;
     if (!Number.isFinite(Number(timestamp_ms)) || Number(timestamp_ms) <= 0) {

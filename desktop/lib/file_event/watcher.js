@@ -2,7 +2,7 @@ import watcher from "@parcel/watcher";
 import os from "os";
 import fs from "fs";
 import path from "path";
-import { insertFileEvent } from "./file_event.js";
+import { insertFileEvent, lastFileEvent } from "./file_event.js";
 import { BRAINOS_DIR } from "../paths.js";
 
 let subscription = null;
@@ -10,7 +10,7 @@ let activeLogFile = null;
 let broadcastEvent = null;
 
 function defaultLogFile() {
-  return path.join(BRAINOS_DIR, "file-activity.log");
+  return path.join(BRAINOS_DIR, "Temp", "file-activity.log");
 }
 
 function resolveLogFile() {
@@ -28,72 +28,136 @@ function isPathInside(candidatePath, parentPath) {
   return candidate === parent || candidate.startsWith(`${parent}${path.sep}`);
 }
 
-// ─── Platform-specific system dirs to ignore ─────────────────────────────────
-function getSystemIgnoreDirs(home) {
-  const platform = process.platform;
+const PLATFORM_PROFILE_DIR_NAMES = {
+  win32: [
+    "AppData", "Application Data", "Cookies", "Local Settings", "NetHood", "PrintHood",
+    "Recent", "SendTo", "Start Menu", "Templates",
+  ],
+  darwin: [
+    "Library",
+  ],
+  linux: [
+    "snap",
+  ],
+};
 
-  if (platform === "win32") {
-    return [
-      path.join(home, "AppData"),              // blocks Chrome, WhatsApp, OMEN, all app noise
-      path.join(home, "AppData", "Local"),
-      path.join(home, "AppData", "Roaming"),
-      path.join(home, "AppData", "LocalLow"),
-    ];
-  }
+const GENERATED_DIR_NAMES = new Set([
+  "__pycache__",
+  ".cache",
+  ".electron",
+  ".git",
+  ".gradle",
+  ".next",
+  ".npm",
+  ".parcel-cache",
+  ".pnpm-store",
+  ".pytest_cache",
+  ".turbo",
+  ".vscode",
+  "build",
+  "cache",
+  "coverage",
+  "dist",
+  "indexeddb",
+  "leveldb",
+  "log",
+  "logs",
+  "node_modules",
+  "out",
+  "target",
+  "temp",
+  "tmp",
+]);
 
-  if (platform === "darwin") {
-    return [
-      path.join(home, "Library"),              // macOS equivalent of AppData
-      path.join(home, ".Trash"),
-      path.join(home, ".cache"),
-    ];
-  }
+const NOISY_EXTENSIONS = [
+  ".bak",
+  ".cache",
+  ".crdownload",
+  ".db",
+  ".db-journal",
+  ".download",
+  ".dmp",
+  ".idx",
+  ".indexeddb",
+  ".journal",
+  ".ldb",
+  ".lock",
+  ".log",
+  ".part",
+  ".sqlite",
+  ".sqlite3",
+  ".swp",
+  ".tmp",
+  ".vscdb",
+  ".vscdb-journal",
+];
 
-  // Linux
-  return [
-    path.join(home, ".config"),
-    path.join(home, ".cache"),
-    path.join(home, ".local"),
-    path.join(home, ".npm"),
-    path.join(home, ".vscode"),
-    path.join(home, ".mozilla"),
-    path.join(home, ".electron"),
-    path.join(home, ".dbus"),
-    path.join(home, ".thumbnails"),
-    path.join(home, ".var"),
-    path.join(home, "snap"),
-    path.join(home, ".gradle"),
-    path.join(home, ".android"),
-    path.join(home, ".docker"),
-    path.join(home, ".kube"),
-    path.join(home, ".ssh"),
-  ];
+const NOISY_FILE_NAMES = new Set([
+  "desktop.ini",
+  "thumbs.db",
+]);
+
+const NOISY_FILE_PREFIXES = [
+  "manifest",
+  "network persistent state",
+  "quotamanager",
+  "secure preferences",
+];
+
+function splitPathSegments(filePath) {
+  return path
+    .normalize(filePath)
+    .split(path.sep)
+    .filter(Boolean);
 }
 
-// ─── Filter noisy file extensions at runtime ─────────────────────────────────
+function isHiddenSegment(segment) {
+  return segment.length > 1 && segment.startsWith(".");
+}
+
+function getProfileIgnoreDirs(home) {
+  const dirNames = PLATFORM_PROFILE_DIR_NAMES[process.platform] || [];
+  return dirNames.map((dirName) => path.join(home, dirName));
+}
+
+function isGeneratedOrHiddenPath(filePath, home) {
+  const segments = splitPathSegments(path.relative(home, filePath));
+
+  return segments.some((segment) => {
+    const normalizedSegment = segment.toLowerCase();
+
+    return isHiddenSegment(segment) || GENERATED_DIR_NAMES.has(normalizedSegment);
+  });
+}
+
 function isNoisyFile(filePath) {
-  const noisyExtensions = [
-    ".tmp", ".log", ".lock", ".ldb",
-    ".journal", ".vscdb", ".vscdb-journal",
-    ".indexeddb", ".leveldb",
-  ];
-
-  const noisyNames = [
-    "QuotaManager", "QuotaManager-journal",
-    "Network Persistent State",
-    "Secure Preferences",
-    "MANIFEST",
-  ];
-
-  const name = path.basename(filePath);
+  const lowerPath = filePath.toLowerCase();
+  const lowerName = path.basename(lowerPath);
 
   return (
-    noisyExtensions.some((e) => filePath.endsWith(e)) ||
-    noisyNames.some((n) => name.startsWith(n))
+    NOISY_EXTENSIONS.some((extension) => lowerPath.endsWith(extension)) ||
+    NOISY_FILE_NAMES.has(lowerName) ||
+    NOISY_FILE_PREFIXES.some((prefix) => lowerName.startsWith(prefix))
   );
 }
 
-export async function startGlobalWatcher(options = {}) {
+function shouldIgnoreEventPath(filePath, { home, ignoredDirs, ignoredExactPaths }) {
+  if (ignoredExactPaths.some((ignoredPath) => normalizePath(filePath) === normalizePath(ignoredPath))) {
+    return true;
+  }
+
+  if (ignoredDirs.some((dir) => isPathInside(filePath, dir))) {
+    return true;
+  }
+
+  if (isGeneratedOrHiddenPath(filePath, home)) {
+    return true;
+  }
+
+  return isNoisyFile(filePath);
+}
+
+export async function startGlobalWatcher({ onEvent, ...options } = {}) {
   if (subscription) return;
 
   const home = os.homedir();
@@ -101,9 +165,9 @@ export async function startGlobalWatcher(options = {}) {
   broadcastEvent = typeof options.broadcast === "function" ? options.broadcast : null;
   const ignoredExactPaths = [resolveLogFile()].filter(fs.existsSync);
 
-  const ignoreDirs = [
+  const ignoredDirs = [
     BRAINOS_DIR,
-    ...getSystemIgnoreDirs(home),
+    ...getProfileIgnoreDirs(home),
   ].filter(fs.existsSync);
 
   try {
@@ -113,18 +177,7 @@ export async function startGlobalWatcher(options = {}) {
         if (err) return console.error("[WATCHER ERROR]", err.message);
 
         events.forEach((event) => {
-          // Runtime safety net — catches anything that slipped past ignore list
-          const isIgnored = ignoreDirs.some((dir) =>
-            isPathInside(event.path, dir)
-          );
-          if (isIgnored) return;
-
-          if (ignoredExactPaths.some((ignoredPath) => normalizePath(event.path) === normalizePath(ignoredPath))) {
-            return;
-          }
-
-          // Filter noisy file types
-          if (isNoisyFile(event.path)) return;
+          if (shouldIgnoreEventPath(event.path, { home, ignoredDirs, ignoredExactPaths })) return;
 
           const entry = {
             type: normalizeEvent(event.type),
@@ -135,7 +188,13 @@ export async function startGlobalWatcher(options = {}) {
           };
 
           try {
+            const lastEvent = lastFileEvent();
+            if(lastEvent && lastEvent.path === entry.path && lastEvent.type === entry.type) {
+              return;
+            }
+
             insertFileEvent(entry);
+            onEvent?.(entry);
           } catch (err) {
             console.error("[WATCHER DB ERROR]", err.message);
           }
@@ -144,11 +203,11 @@ export async function startGlobalWatcher(options = {}) {
           }
         });
       },
-      { ignore: ignoreDirs },
+      { ignore: ignoredDirs },
     );
 
     console.log(`[WATCHER] Started on ${process.platform} → ${home}`);
-    console.log(`[WATCHER] Ignoring ${ignoreDirs.length} directories`);
+    console.log(`[WATCHER] Ignoring ${ignoredDirs.length} top-level directories plus hidden/generated paths`);
 
   } catch (err) {
     subscription = null;

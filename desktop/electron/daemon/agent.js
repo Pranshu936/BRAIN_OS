@@ -13,11 +13,13 @@ import { startGlobalWatcher, stopGlobalWatcher } from "../../lib/file_event/watc
 import fs from "fs";
 import path from "path";
 import { PID_FILE, READY_FILE } from "../../lib/paths.js";
+import { SessionDetector } from "../../lib/memory/sessionDetechtor.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
 const state = {
   commandWatcher: null,
   isShuttingDown: false,
+  sessionDetector: null,
 };
 
 // ── write PID so main app and OS startup can find this process ──
@@ -51,6 +53,7 @@ async function shutdown(signal) {
 
   // stop all monitors in parallel
   await Promise.allSettled([
+    state.sessionDetector?.flush(),
     state.commandWatcher?.stop(),
     stopLogRotationService(),
     stopGlobalWatcher(),
@@ -72,16 +75,40 @@ async function startAgent() {
   process.on("message", (msg) => { if (msg === "shutdown") shutdown("IPC"); });
 
   try {
+    // Session Detector
+    const sessionDetector = new SessionDetector({
+      onSessionClose: (event) => {
+        if (event.type === "session") {
+          console.log(`[BrainOS Agent] session closed: ${event.session.id}`);
+        }
+      },
+    });
+    state.sessionDetector = sessionDetector;
+
+    // Terminal Watcher
     // replay any events we missed while the agent was offline
     const lastSeen = await getLastSeenTimestamp();
-    await replayMissedEvents(lastSeen);
+    await replayMissedEvents({
+      lastSeen,
+      onEvent: (event) => {
+        sessionDetector.onEvent(event);
+      },
+    });
 
-    const commandWatcher = startCommandWatcher();
+    const commandWatcher = startCommandWatcher({
+      onEvent: (event) => {
+        sessionDetector.onEvent(event);
+      },
+    });
     state.commandWatcher = commandWatcher;
     startLogRotationService();
     
-    // start file watcher
-    await startGlobalWatcher();
+    // File watcher
+    await startGlobalWatcher({
+      onEvent: (event) => {
+        sessionDetector.onEvent(event);
+      },
+    });
 
     // signal to the OS and main app that we are fully ready
     markReady();
