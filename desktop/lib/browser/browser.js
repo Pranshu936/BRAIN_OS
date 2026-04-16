@@ -71,7 +71,7 @@ function rowToBrowserEvent(row) {
  * @returns {Object} The inserted event with its ID
  */
 export function insertBrowserEvent(event) {
-    const { url, title, text, user_id } = event;
+    const { url, title, text } = event;
     const headings = normalizeStringArray(event.headings, "headings");
     const code = normalizeStringArray(event.code, "code");
     const timestamp_ms = event.timestamp_ms ?? event.timestamp ?? Date.now();

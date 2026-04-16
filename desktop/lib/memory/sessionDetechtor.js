@@ -1,4 +1,7 @@
 import { openSession, closeSession } from "./sessionStore.js";
+import { SESSION_EVENTS_JSON } from "../paths.js";
+import fs from "fs";
+import path from "path";
 
 const GAP_TIMEOUT_MS  = 5 * 60 * 1000;   // 5 min silence = session over
 const CHUNK_INTERVAL_MS = 15 * 60 * 1000; // chunk every 15 min
@@ -78,10 +81,11 @@ export class SessionDetector {
       endedAt: Date.now(),
       reason,
       dominantDir: this._dominantDir(),
-      prevSessionId: this._previousSession?.id ?? null,
+      prevSessionId: this._previousSession ?? null,
     };
 
     closeSession(closed); // write ended_at to sessions table
+    this._appendSessionEventsToJson(closed.events, closed.id);
     console.log(`[Session] closed ${closed.id} (${reason})`);
 
     this._onSessionClose?.({ type: "session", session: closed });
@@ -95,6 +99,27 @@ export class SessionDetector {
   _dominantDir() {
     if (!this._currentSession?.dirs.size) return null;
     return [...this._currentSession.dirs][0];
+  }
+
+  _appendSessionEventsToJson(events, sessionId) {
+    try {
+      const jsonDir = path.dirname(SESSION_EVENTS_JSON);
+      fs.mkdirSync(jsonDir, { recursive: true });
+
+      let sessionEvents = [];
+      if (fs.existsSync(SESSION_EVENTS_JSON)) {
+        const raw = fs.readFileSync(SESSION_EVENTS_JSON, "utf8").trim();
+        sessionEvents = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(sessionEvents)) {
+          throw new Error(`${SESSION_EVENTS_JSON} must contain a JSON array`);
+        }
+      }
+
+      sessionEvents.push(events);
+      fs.writeFileSync(SESSION_EVENTS_JSON, JSON.stringify(sessionEvents, null, 2));
+    } catch (err) {
+      console.error(`[Session] failed to append events for ${sessionId}:`, err);
+    }
   }
 
   // Call from agent shutdown handler
