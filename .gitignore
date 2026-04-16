@@ -18,7 +18,8 @@ coverage
 out/
 
 # production
-build
+/.build/
+/desktop/.build/
 
 # misc
 .DS_Store
@@ -47,13 +48,9 @@ venv
 __pycache__/
 *.pyc
 
-<<<<<<< Updated upstream
-
 # extras
 
 ./test.py
 test.py
 ./ckeck.py
 ckeck.py
-=======
->>>>>>> Stashed changes
