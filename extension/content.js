@@ -1,7 +1,7 @@
 let lastURL = location.href;
 let captured = false;
-let tokenCache = null;
-let token = null;
+
+const BRAINOS_BROWSER_EVENT_URL = "http://127.0.0.1:3456/api/browser/events";
 
 function extractPageData() {
     return {
@@ -9,7 +9,7 @@ function extractPageData() {
         url: location.href,
         headings: [...document.querySelectorAll("h1,h2,h3")].map(e => e.innerText),
         code: [...document.querySelectorAll("pre code")].map(e => e.innerText),
-        text: document.body.innerText.slice(0, 50000)
+        text: (document.body?.innerText ?? "").slice(0, 50000)
     };
 }
 
@@ -17,24 +17,27 @@ async function sendPageData() {
 
     if (captured) return;
 
-    if (!token) return;
-
     captured = true;
 
     const pageData = extractPageData();
 
     try {
 
-        await fetch("http://127.0.0.1:8000/api/v1/context/browser", {
+        const response = await fetch(BRAINOS_BROWSER_EVENT_URL, {
             method: "POST",
             headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${token}`
+                "Content-Type": "application/json"
             },
             body: JSON.stringify(pageData)
         });
 
+        if (!response.ok) {
+            captured = false;
+            console.log("BrainOS browser event rejected:", response.status);
+        }
+
     } catch (error) {
+        captured = false;
         console.log("Send error:", error.message);
     }
 }
@@ -73,22 +76,12 @@ function startBrainOSCapture() {
 
     });
 
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true
-    });
+    if (document.body) {
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true
+        });
+    }
 }
 
-chrome.runtime.sendMessage({ type: "GET_TOKEN" }, (response) => {
-
-    if (!response || !response.token) {
-        console.log("Token not received");
-        return;
-    }
-
-    token = response.token;
-
-    // start capture AFTER token arrives
-    startBrainOSCapture();
-
-});
+startBrainOSCapture();

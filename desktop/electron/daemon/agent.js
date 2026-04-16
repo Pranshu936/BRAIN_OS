@@ -14,10 +14,12 @@ import fs from "fs";
 import path from "path";
 import { PID_FILE, READY_FILE } from "../../lib/paths.js";
 import { SessionDetector } from "../../lib/memory/sessionDetechtor.js";
+import { startBrowserServer } from "../../lib/browser/server.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
 const state = {
   commandWatcher: null,
+  browserServer: null,
   isShuttingDown: false,
   sessionDetector: null,
 };
@@ -40,6 +42,7 @@ function markReady() {
     monitors: {
       terminal: true,
       file: true,
+      browser: true,
     },
   }));
 }
@@ -54,6 +57,7 @@ async function shutdown(signal) {
   // stop all monitors in parallel
   await Promise.allSettled([
     state.sessionDetector?.flush(),
+    state.browserServer?.stop(),
     state.commandWatcher?.stop(),
     stopLogRotationService(),
     stopGlobalWatcher(),
@@ -105,6 +109,13 @@ async function startAgent() {
     
     // File watcher
     await startGlobalWatcher({
+      onEvent: (event) => {
+        sessionDetector.onEvent(event);
+      },
+    });
+
+    // Browser event server
+    state.browserServer = await startBrowserServer({
       onEvent: (event) => {
         sessionDetector.onEvent(event);
       },

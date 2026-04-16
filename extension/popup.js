@@ -4,16 +4,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const progress = document.getElementById("progress");
 
     // Initial state
-    status.innerText = "CONNECTING_TO_DESKTOP...";
+    status.innerText = "CONNECTING_TO_AGENT...";
 
     try {
-        const res = await fetch("http://localhost:3456/api/pair");
+        const res = await fetch("http://127.0.0.1:3456/health");
         const data = await res.json();
-        const token = data.token;
 
-        if (token) {
+        if (res.ok && data.ok) {
             // Success Logic
-            status.innerText = "LINK_ESTABLISHED";
+            status.innerText = "AGENT_ONLINE";
             status.style.color = "var(--green)";
 
             uplink.innerText = "SYNCHRONIZED";
@@ -23,17 +22,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             progress.style.width = "100%";
             progress.style.background = "var(--green)";
 
-            chrome.storage.local.set({ brainosToken: token });
-
             setTimeout(() => {
                 window.close();
-            }, 3600000);
+            }, 3000);
         } else {
-            handleError("AUTH_REJECTED");
+            handleError("AGENT_REJECTED");
         }
 
     } catch (err) {
-        handleError("DESKTOP_OFFLINE");
+        handleError("AGENT_OFFLINE");
     }
 
     function handleError(msg) {
