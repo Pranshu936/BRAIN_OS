@@ -1,7 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { Bell, Search, Settings, Loader2 } from "lucide-react";
-import { Input } from "./ui/input";
 import { ProfileDropDown } from "./home/profileDropDown";
 
 interface UserData {
@@ -16,7 +15,6 @@ const Navbar = () => {
   const getUser = async () => {
     try {
       const data = await window.electronAPI.user.get();
-      console.log("user from store", data.user)
       setUser(data.user!);
     } catch (error) {
       console.error("Failed to fetch user:", error);
@@ -30,34 +28,24 @@ const Navbar = () => {
   }, []);
 
   return (
-    <nav className="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-[#09090B] border-b border-[#27272A] px-6 flex items-center justify-between z-50">
-
-      {/* Left: Search Bar Area */}
-      <div className="flex-1 flex items-center">
-        <div className="relative w-full max-w-md">
-          <Search
-            size={18}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A]"
-          />
-          <Input
-            placeholder="Search core memories..."
-            className="w-full bg-[#18181B] border-[#27272A] pl-10 pr-4 py-2 text-zinc-100 placeholder:text-[#71717A] focus:ring-1 focus:ring-cyan-500/50 transition-all focus-visible:ring-cyan-500/50"
-          />
-        </div>
+    <header className="flex justify-between items-center px-8 py-4 bg-[#0a0c10]/50 backdrop-blur-md border-b border-white/5">
+      <div className="relative w-full max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600" size={16} />
+        <input
+          className="w-full bg-white/5 border border-white/5 rounded-lg py-2 pl-10 pr-4 text-sm focus:outline-none focus:border-cyan-500/30 transition-all text-white"
+          placeholder="Search across consciousness..."
+        />
       </div>
 
       <div className="flex items-center gap-6">
-        <button className="text-[#A1A1AA] hover:text-white transition-colors cursor-pointer">
-          <Bell size={20} />
-        </button>
-
-        <button className="text-[#A1A1AA] hover:text-white transition-colors cursor-pointer">
-          <Settings size={20} />
-        </button>
-
+        <div className="relative cursor-pointer group">
+          <Bell size={20} className="text-gray-400 group-hover:text-white transition-colors" />
+          <div className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-red-500 rounded-full border border-[#0a0c10]" />
+        </div>
+        <Settings size={20} className="text-gray-400 cursor-pointer hover:text-white transition-colors" />
         <ProfileDropDown user={user} loading={loading} />
       </div>
-    </nav>
+    </header>
   );
 };
 

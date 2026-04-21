@@ -31,15 +31,13 @@ const LoginPage = () => {
             setStatusMsg("Identity Verified. Synchronizing...");
 
             const meRes = await window.electronAPI.auth.me();
-            console.log("meRes", meRes);
             if (!meRes.success) {
                 throw new Error("Failed to fetch user data");
             }
-
+            console.log("user from store", meRes)
             router.push("/home");
 
         } catch (error: any) {
-            console.log("Login Error:", error.message);
             setStatusMsg(error.message);
         } finally {
             setLoading(false);
