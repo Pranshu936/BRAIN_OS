@@ -1,12 +1,8 @@
-import google.generativeai as genai
+from google import genai
 from app.services.ocr_model.normalize import llm_parse
 from app.core.config import settings
 
-GAPI_KEY = settings.GAPI_KEY
-
-genai.configure(api_key=GAPI_KEY)
-
-model = genai.GenerativeModel("gemini-flash-latest")
+client = genai.Client(api_key=settings.GAPI_KEY)
 
 
 def humanize_response(clean_text):
@@ -32,6 +28,9 @@ def humanize_response(clean_text):
     Return raw JSON object only.
     """
 
-    response = model.generate_content(prompt)
+    response = client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=prompt,
+    )
     result = response.text
     return llm_parse(result)
