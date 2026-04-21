@@ -17,13 +17,11 @@ function resolveBrainOsDir() {
 
 export const BRAINOS_DIR = resolveBrainOsDir();
 export const EVENTS_LOG = path.join(BRAINOS_DIR, "Temp", "events.log");
-export const SESSION_EVENTS_JSON = path.join(BRAINOS_DIR, "Temp", "session-events.json");
 export const LAST_SEEN_FILE = path.join(BRAINOS_DIR, "Temp", "last_seen.json");
 export const PID_FILE = path.join(BRAINOS_DIR, "agent.pid");
 export const READY_FILE = path.join(BRAINOS_DIR, "agent.ready");
 export const LOG_FILE = path.join(BRAINOS_DIR, "agent.log");
 export const DATABASE = path.join(BRAINOS_DIR, "Database", "brainos.db");
-export const AGENT_ENV_FILE = path.join(BRAINOS_DIR, "agent.env");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const exeExt = process.platform === "win32" ? ".exe" : "";
