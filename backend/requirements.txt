@@ -20,4 +20,6 @@ alembic==1.13.1
 huggingface_hub
 
 requests==2.31.0
-google-generativeai
+
+google-genai
+groq

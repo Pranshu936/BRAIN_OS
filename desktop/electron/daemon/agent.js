@@ -15,6 +15,7 @@ import path from "path";
 import { PID_FILE, READY_FILE } from "../../lib/paths.js";
 import { SessionDetector } from "../../lib/memory/sessionDetechtor.js";
 import { startBrowserServer } from "../../lib/browser/server.js";
+import { postSession } from "../../lib/memory/postSession.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
 const state = {
@@ -84,6 +85,9 @@ async function startAgent() {
       onSessionClose: (event) => {
         if (event.type === "session") {
           console.log(`[BrainOS Agent] session closed: ${event.session.id}`);
+          postSession(event.session).catch((err) =>
+            console.error("[BrainOS Agent] postSession error:", err)
+          );
         }
       },
     });

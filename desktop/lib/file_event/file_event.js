@@ -40,7 +40,7 @@ db.exec(`
  */
 export function insertFileEvent(event) {
     const { type, path, name, dir } = event;
-    const timestamp_ms = event.timestamp_ms ?? event.time;
+    const timestamp_ms = event.timestamp_ms;
     if (!Number.isFinite(Number(timestamp_ms)) || Number(timestamp_ms) <= 0) {
         throw new Error("file event requires a valid timestamp_ms");
     }
@@ -113,6 +113,38 @@ export function lastFileEvent() {
     `);
 
     return stmt.get();
+}
+
+export function updateFileEvent(oldEvent, newEvent){
+    const { type, path, name, dir } = newEvent;
+    const timestamp_ms = newEvent.timestamp_ms;
+    if (!Number.isFinite(Number(timestamp_ms)) || Number(timestamp_ms) <= 0) {
+        throw new Error("file event requires a valid timestamp_ms");
+    }
+
+    const stmt = db.prepare(`
+        UPDATE file_events
+        SET type = @type, path = @path, name = @name, dir = @dir, timestamp_ms = @timestamp_ms
+        WHERE id = @id
+    `);
+
+    // Convert undefined to null to avoid errors in better-sqlite3.
+    const result = stmt.run({
+        id: oldEvent.id,
+        type: type ?? null,
+        path: path ?? null,
+        name: name ?? null,
+        dir: dir ?? null,
+        timestamp_ms: Number(timestamp_ms),
+    });
+
+    return {
+        ...newEvent,
+        id: oldEvent.id,
+        timestamp_ms: Number(timestamp_ms),
+        lastInsertRowid: result.lastInsertRowid,
+        changes: result.changes,
+    };
 }
 
 // Ensure clean shutdown

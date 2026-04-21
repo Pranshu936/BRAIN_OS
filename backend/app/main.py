@@ -5,6 +5,7 @@ from app.api.v1.users import router as user_router
 from app.api.v1.context import router as context_router
 from app.api.v1.semantic_analyzer import router as semantic_router
 from app.api.v1.image import router as image_router
+from app.api.v1.session_summary import router as session_router
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
@@ -22,3 +23,4 @@ app.include_router(user_router, prefix="/api/v1")
 app.include_router(semantic_router, prefix="/api/v1")
 app.include_router(context_router, prefix="/api/v1")
 app.include_router(image_router, prefix="/api/v1")
+app.include_router(session_router, prefix="/api/v1")

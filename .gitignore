@@ -54,3 +54,10 @@ __pycache__/
 test.py
 ./ckeck.py
 ckeck.py
+
+./graphify-out/*
+graphify-out
+.graphifyignore
+.codex/
+AGENTS.md
+.agent/

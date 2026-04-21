@@ -13,6 +13,9 @@ function getAgentLaunchTarget() {
     return {
       path: binaryPath,
       args: ["--agent-mode"],
+      env: {
+        GROQ_API_KEY: process.env.GROQ_API_KEY
+      }
     };
   }
 
@@ -21,12 +24,18 @@ function getAgentLaunchTarget() {
     return {
       path: binaryPath,
       args: ["--agent-mode"],
+      env: {
+        GROQ_API_KEY: process.env.GROQ_API_KEY
+      }
     };
   }
 
   return {
     path: process.execPath,
     args: [app.getAppPath(), "--background-startup"],
+    env: {
+        GROQ_API_KEY: process.env.GROQ_API_KEY
+      }
   };
 }
 

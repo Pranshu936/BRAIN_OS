@@ -2,6 +2,7 @@ import { openSession, closeSession } from "./sessionStore.js";
 import { SESSION_EVENTS_JSON } from "../paths.js";
 import fs from "fs";
 import path from "path";
+import { postSession } from "./postSession.js";
 
 const GAP_TIMEOUT_MS  = 5 * 60 * 1000;   // 5 min silence = session over
 const CHUNK_INTERVAL_MS = 15 * 60 * 1000; // chunk every 15 min
@@ -94,6 +95,10 @@ export class SessionDetector {
     this._currentSession = null;
     clearInterval(this._chunkTimer);
     this._chunkTimer = null;
+
+    if(closed.reason !== "shutdown" && closed.events.length > 0) {
+      postSession(closed);
+    }
   }
 
   _dominantDir() {

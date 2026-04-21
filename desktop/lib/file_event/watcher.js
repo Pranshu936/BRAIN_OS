@@ -2,7 +2,7 @@ import watcher from "@parcel/watcher";
 import os from "os";
 import fs from "fs";
 import path from "path";
-import { insertFileEvent, lastFileEvent } from "./file_event.js";
+import { insertFileEvent, lastFileEvent, updateFileEvent } from "./file_event.js";
 import { BRAINOS_DIR } from "../paths.js";
 
 let subscription = null;
@@ -190,6 +190,7 @@ export async function startGlobalWatcher({ onEvent, ...options } = {}) {
           try {
             const lastEvent = lastFileEvent();
             if(lastEvent && lastEvent.path === entry.path && lastEvent.type === entry.type) {
+              updateFileEvent(lastEvent, entry);
               return;
             }
 

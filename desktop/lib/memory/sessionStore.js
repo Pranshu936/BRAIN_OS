@@ -1,4 +1,5 @@
 import Database from "better-sqlite3";
+import * as sqliteVec from "sqlite-vec";
 import { DATABASE } from "../paths.js";
 import path from "path";
 import fs from "fs";
@@ -13,6 +14,7 @@ if (!fs.existsSync(dbDir)) {
 // Initialize db connection
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
+sqliteVec.load(db);
 
 db.exec(`
     CREATE TABLE IF NOT EXISTS sessions (
@@ -26,7 +28,7 @@ db.exec(`
         dominant_dir    TEXT,                  -- most-active directory / git root
         title           TEXT,                  -- LLM-generated: "Debugging sqlite-vec integration"
         summary         TEXT,                  -- LLM-generated: 2-3 sentence description
-        embedding       BLOB,                  -- vector of summary (384-dim float32)
+        embedding       F32_BLOB(384),         -- sqlite-vec 384-dim float32 vector
         importance      REAL DEFAULT 0.5,      -- 0-1, used for retention decisions
         
         status      TEXT DEFAULT 'open',       -- 'open' | 'closed' | 'processed' | 'failed'

@@ -111,11 +111,7 @@ function launchAgent() {
   const child = spawn(target.spawnCommand, target.spawnArgs, {
     detached: true,
     stdio: ["ignore", logStream, logStream],
-    windowsHide: true,
-    env: {
-       ...process.env,
-       ELECTRON_RUN_AS_NODE: undefined // ensure it runs as plain node if needed
-    }
+    windowsHide: true
   });
  
   child.unref(); // don't keep Electron alive waiting for agent
