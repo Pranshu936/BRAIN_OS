@@ -6,7 +6,7 @@ from session_type import decide_session_type, detect_session_type_counts
 
 def backend_call(session):
     request = urllib.request.Request(
-        "http://localhost:8000/api/v1/session/summary",
+        "https://brain-os-t76v.onrender.com/api/v1/session/summary",
         data=json.dumps({"session": session}).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
