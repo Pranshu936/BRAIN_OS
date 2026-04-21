@@ -16,6 +16,8 @@ import { PID_FILE, READY_FILE } from "../../lib/paths.js";
 import { SessionDetector } from "../../lib/memory/sessionDetechtor.js";
 import { startBrowserServer } from "../../lib/browser/server.js";
 import { postSession } from "../../lib/memory/postSession.js";
+import { closeOpenSession, fixUnSummarized } from "../../lib/database_refresh.js";
+import { startRenderPing } from "../../scripts/renderPing.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
 const state = {
@@ -23,6 +25,7 @@ const state = {
   browserServer: null,
   isShuttingDown: false,
   sessionDetector: null,
+  renderPing: null,
 };
 
 // ── write PID so main app and OS startup can find this process ──
@@ -60,6 +63,7 @@ async function shutdown(signal) {
     state.sessionDetector?.flush(),
     state.browserServer?.stop(),
     state.commandWatcher?.stop(),
+    state.renderPing?.stop(),
     stopLogRotationService(),
     stopGlobalWatcher(),
     saveLastSeenTimestamp(getLastProcessedTimestamp()),
@@ -80,6 +84,13 @@ async function startAgent() {
   process.on("message", (msg) => { if (msg === "shutdown") shutdown("IPC"); });
 
   try {
+
+    // Close any open sessions
+    const changes = await closeOpenSession();
+    if (changes > 0) {
+      console.log(`[BrainOS Agent] closed ${changes} open sessions`);
+    }
+
     // Session Detector
     const sessionDetector = new SessionDetector({
       onSessionClose: (event) => {
@@ -128,6 +139,17 @@ async function startAgent() {
     // signal to the OS and main app that we are fully ready
     markReady();
     console.log(`[BrainOS Agent] ready (pid ${process.pid})`);
+
+    // Keep Render backend awake
+    state.renderPing = startRenderPing();
+
+    // Fix any unsummarized sessions
+    setTimeout(async () => {
+      const count = await fixUnSummarized(postSession);
+      if (count > 0) {
+        console.log(`[BrainOS Agent] fixed ${count} unsummarized sessions`);
+      }
+    }, 2 * 60000);
 
     // keep process alive — nothing else does this
     setInterval(() => {}, 1 << 30);
