@@ -22,7 +22,8 @@ interface SearchResult {
   title: string,
   path: string,
   summary: string,
-  similarity: number
+  similarity: number,
+  confidence?: string
 }
 
 interface Message {
@@ -123,9 +124,9 @@ export default function ChatInput() {
         const assistantMessage: Message = {
           id: (Date.now() + 2).toString(),
           role: "assistant",
-          content: data.notes && data.notes.length > 0
+          content: data.answer || (data.notes && data.notes.length > 0
             ? `I found ${data.notes.length} relevant matches for your query.`
-            : "I couldn't find any close matches for that query.",
+            : "I couldn't find any close matches for that query."),
           results: data.notes || [],
           timestamp: new Date(),
         };
@@ -216,6 +217,26 @@ export default function ChatInput() {
                     {m.status === "success" && <CheckCircle2 size={16} className="text-emerald-400 mt-1" />}
                     <p className="text-[15px] leading-relaxed">{m.content}</p>
                   </div>
+                  {m.role === "assistant" && m.results && m.results.length > 0 && (
+                    <div className="mt-4 space-y-2">
+                      {m.results.map((result) => (
+                        <button
+                          key={`${m.id}-${result.id}`}
+                          onClick={() => handleFileOpen(result.path)}
+                          className="block w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-left transition-colors hover:border-cyan-400/40 hover:bg-cyan-400/5"
+                        >
+                          <div className="flex items-center gap-2 text-xs font-medium text-cyan-200">
+                            <FileText size={13} />
+                            <span className="truncate">{result.title || result.path}</span>
+                          </div>
+                          <p className="mt-1 truncate text-[11px] text-zinc-500">{result.path}</p>
+                          {result.summary && (
+                            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-zinc-300">{result.summary}</p>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

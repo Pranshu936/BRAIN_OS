@@ -17,7 +17,15 @@ type SearchResult = {
   title: string,
   path: string,
   summary: string,
-  similarity: number
+  similarity: number,
+  confidence?: string
+}
+
+type FileScanResult = {
+  canceled: boolean
+  root?: string
+  scanned?: number
+  failed?: number
 }
 
 declare global {
@@ -72,7 +80,7 @@ declare global {
       // FILE SYSTEM
       // =========================
       files: {
-        getDesktopFiles: () => Promise<FileNote[] | null>
+        getDesktopFiles: () => Promise<FileScanResult | null>
 
         open: (
           filePath: string
@@ -95,7 +103,12 @@ declare global {
           query: string
         ) => Promise<{
           success: boolean
+          answer?: string
           notes?: SearchResult[]
+          sources?: unknown[]
+          confidence?: "high" | "medium" | "low"
+          intent?: string
+          timeUnsupported?: boolean
           error?: string
         }>
       }

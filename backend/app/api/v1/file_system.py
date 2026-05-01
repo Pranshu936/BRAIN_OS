@@ -5,7 +5,14 @@ from functools import partial
 
 from fastapi import APIRouter, HTTPException
 
-from app.schemas.file_system import chunkRequest, SummaryRequest, SummaryResponse
+from app.schemas.file_system import (
+    chunkRequest,
+    QueryAnswerRequest,
+    QueryAnswerResponse,
+    SummaryRequest,
+    SummaryResponse,
+)
+from app.services.file_system.answer import generate_query_answer
 from app.services.file_system.summary import generate_summary, _heuristic_fallback
 from app.services.file_system.embedding import get_embedding_model
 
@@ -54,3 +61,20 @@ async def generate_file_summary(req: SummaryRequest):
 @router.post("/embed")
 def get_embedding(req: chunkRequest):
     return get_embedding_model(req.text)
+
+
+@router.post("/answer", response_model=QueryAnswerResponse)
+async def generate_search_answer(req: QueryAnswerRequest):
+    if not req.results:
+        return QueryAnswerResponse(answer="I couldn't find a confident match in your indexed files.")
+
+    loop = get_event_loop()
+    try:
+        answer = await loop.run_in_executor(None, partial(generate_query_answer, req))
+    except Exception as e:
+        logger.error("[answer] LLM failed, using grounded fallback. Error: %s", e)
+        top = req.results[0]
+        prefix = "I couldn't find a confident match, but the closest result is" if req.confidence == "low" else "The best match is"
+        answer = f"{prefix} {top.path}. {top.summary or ''}".strip()
+
+    return QueryAnswerResponse(answer=answer)
