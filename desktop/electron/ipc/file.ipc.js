@@ -2,7 +2,7 @@ import { ipcMain, dialog, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import os from "os";
-import { scanFile } from "../../lib/file_scanner/scanner.js";
+import { scanFile, scanImage } from "../../lib/file_scanner/scanner.js";
 
 // ── Ignore helpers (mirrors watcher.js logic) ──────────────────────────────
 const GENERATED_DIR_NAMES = new Set([
@@ -60,6 +60,10 @@ const TEXT_EXTENSIONS = new Set([
     ".json", ".xml", ".yml", ".yaml", ".sh", ".bat",
 ]);
 
+const IMAGE_EXTENSIONS = new Set([
+    ".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp", ".pdf",
+])
+
 export function registerFileIPC() {
 
     ipcMain.handle("get-desktop-files", async () => {
@@ -104,10 +108,14 @@ export function registerFileIPC() {
                     if (isNoisyFile(fullPath)) continue;
 
                     const ext = path.extname(entry.name).toLowerCase();
-                    if (!TEXT_EXTENSIONS.has(ext)) continue;
+                    const isTextFile = TEXT_EXTENSIONS.has(ext);
+                    const isImageFile = IMAGE_EXTENSIONS.has(ext);
+                    if (!isTextFile && !isImageFile) continue;
 
                     try {
-                        const result = await scanFile(fullPath);
+                        const result = isImageFile
+                            ? await scanImage(fullPath)
+                            : await scanFile(fullPath);
                         if (result) {
                             scanned++;
                         }

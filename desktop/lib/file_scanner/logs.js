@@ -2,7 +2,17 @@ import fs from "fs";
 import path from "path";
 
 import { SCAN_QUEUE_FILE } from "../paths.js";
-import { scanFile } from "./scanner.js";
+import { scanFile, scanImage } from "./scanner.js";
+
+const TEXT_EXTENSIONS = new Set([
+    ".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx",
+    ".java", ".c", ".cpp", ".h", ".hpp", ".html", ".css",
+    ".json", ".xml", ".yml", ".yaml", ".sh", ".bat",
+]);
+
+const IMAGE_EXTENSIONS = new Set([
+    ".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp", ".pdf",
+]);
 
 // ── Module state ──────────────────────────────────────────────────────────────
 // We keep a Set of already-processed paths so a queue entry is never scanned
@@ -74,17 +84,29 @@ async function processEntry(entry, onScan) {
         return;
     }
 
+    const ext = path.extname(filePath).toLowerCase();
+    const isTextFile = TEXT_EXTENSIONS.has(ext);
+    const isImageFile = IMAGE_EXTENSIONS.has(ext);
+
+    if (!isTextFile && !isImageFile) {
+        console.log(`[ScanQueue] Skipping unsupported file type: ${filePath}`);
+        return;
+    }
+
     _scannedPaths.add(filePath);
 
     try {
         console.log(`[ScanQueue] Scanning: ${filePath}`);
-        const result = await scanFile(filePath);
+        const result = isImageFile
+            ? await scanImage(filePath)
+            : await scanFile(filePath);
         if (result) {
             console.log(`[ScanQueue] Scanned OK — ${result.chunkCount} chunk(s): ${filePath}`);
             onScan?.(result);
         }
     } catch (err) {
-        console.error(`[ScanQueue] scanFile threw for ${filePath}:`, err.message);
+        const scannerName = isImageFile ? "scanImage" : "scanFile";
+        console.error(`[ScanQueue] ${scannerName} threw for ${filePath}:`, err.message);
     }
 }
 

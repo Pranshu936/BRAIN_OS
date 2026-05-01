@@ -1,18 +1,10 @@
 import { extractChunks } from "./chunking.js";
 import { insertNode, findNodeByPath, saveChunk, saveFile } from "./file.js";
-import { backendRequest } from "../BackendRequest.js";
+import { backendFormRequest, backendRequest } from "../BackendRequest.js";
 import path from "path";
 import fs from "fs";
 
-/**
- * Scan a single file:
- *  1. Ensure it exists in fs_nodes (insert if new, re-use if already indexed)
- *  2. Extract chunks
- *  3. Embed each chunk and persist to fs_chunks
- *  4. Generate a file-level summary + embedding and persist to fs_metadata
- *
- * Returns { path, nodeId, chunkCount, summary } on success, null on skip.
- */
+
 export const scanFile = async (filePath) => {
     // ── 1. Ensure node record exists ──────────────────────────
     let node = findNodeByPath(filePath);
@@ -113,6 +105,60 @@ export const scanFile = async (filePath) => {
         path:       filePath,
         nodeId:     node.id,
         chunkCount: chunks.length,
+        summary,
+    };
+};
+
+export const scanImage = async (filePath) => {
+    // ── 1. Ensure node record exists ──────────────────────────
+    let node = findNodeByPath(filePath);
+    if (!node) {
+        try {
+            insertNode(filePath);
+            node = findNodeByPath(filePath);
+        } catch (err) {
+            console.error(`[scanner] Failed to insert node for ${filePath}:`, err.message);
+            return null;
+        }
+    }
+
+    if (!node) {
+        console.warn(`[scanner] Node still null after insert for ${filePath}`);
+        return null;
+    }
+
+    let summary = null;
+    try {
+        const imageBuffer = fs.readFileSync(filePath);
+        const formData = new FormData();
+        formData.append("image", new Blob([imageBuffer]), path.basename(filePath));
+
+        const summaryRes = await backendFormRequest("/image/summarize", "POST", formData);
+
+        if (summaryRes.ok) {
+            const imageSummary = await summaryRes.json();
+            const summaryEmbedding = Array.isArray(imageSummary.embedding?.[0])
+                ? imageSummary.embedding[0]
+                : imageSummary.embedding;
+            const file = {
+                nodeId:    node.id,
+                summary:   imageSummary.summary,
+                embedding: summaryEmbedding,
+            };
+            saveFile(file);
+            summary = imageSummary.summary;
+        } else {
+            const errText = await summaryRes.text().catch(() => "");
+            console.warn(`[scanner] Image summary request failed (${summaryRes.status}) for ${filePath}: ${errText}`);
+        }
+    } catch (err) {
+        console.warn(`[scanner] Image summary error for ${filePath}:`, err.message);
+    }
+
+    return {
+        path: filePath,
+        nodeId: node.id,
+        chunkCount: 0,
         summary,
     };
 };
