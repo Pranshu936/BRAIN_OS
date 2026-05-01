@@ -30,7 +30,6 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "sqlite-vec": "^0.1.9",
-    "sqlite3": "^6.0.1",
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
@@ -41,6 +40,7 @@
     "@types/react-dom": "^19",
     "concurrently": "^9.2.1",
     "electron": "^39.2.7",
+    "electron-rebuild": "^3.2.9",
     "esbuild": "^0.25.11",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",

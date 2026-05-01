@@ -43,7 +43,7 @@ def _call_groq(prompt):
 
     client = Groq(api_key=settings.GROQ_API_KEY)
     completion = client.chat.completions.create(
-        model=settings.GROQ_MODEL or "llama-3.1-8b-instant",
+        model=settings.GROQ_MODEL,
         messages=[{"role": "user", "content": prompt}],
         timeout=settings.REQUEST_TIMEOUT_SECONDS,
     )

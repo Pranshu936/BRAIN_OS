@@ -9,6 +9,7 @@ import { registerAgentIPC } from "../ipc/agent.js";
 import { registerStartup } from "./startup.js";
 import { installHook } from "../../lib/terminal/installShellHook.js";
 import { ensureAgentRunning } from "../daemon/ensureAgent.js";
+import { replayMissedScans, startScanQueueWatcher } from "../../lib/file_scanner/logs.js";
 
 // app.setAsDefaultProtocolClient("BRAINOS")
 
@@ -30,6 +31,12 @@ app.whenReady().then(async () => {
         // 3. One-time agent health check — launch or fix if broken
         const agentStatus = await ensureAgentRunning();
         console.log("[BrainOS] agent status:", agentStatus);
+
+        // 4. Scan files that were created while the app was closed
+        await replayMissedScans();
+
+        // 5. Watch for new files created while the app is running
+        startScanQueueWatcher();
 
         if (isBackgroundStartup) {
           app.quit();

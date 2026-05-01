@@ -1,42 +1,84 @@
 import { ipcMain, dialog, shell } from "electron";
 import fs from "fs";
 import path from "path";
+import os from "os";
+import { scanFile } from "../../lib/file_scanner/scanner.js";
+
+// ── Ignore helpers (mirrors watcher.js logic) ──────────────────────────────
+const GENERATED_DIR_NAMES = new Set([
+    "__pycache__", ".cache", ".electron", ".git", ".gradle", ".next",
+    ".npm", ".parcel-cache", ".pnpm-store", ".pytest_cache", ".turbo",
+    ".vscode", "build", "cache", "coverage", "dist", "indexeddb",
+    "leveldb", "log", "logs", "node_modules", "out", "target", "temp", "tmp",
+]);
+
+const NOISY_EXTENSIONS = new Set([
+    ".bak", ".cache", ".crdownload", ".db", ".db-journal", ".download",
+    ".dmp", ".idx", ".indexeddb", ".journal", ".ldb", ".lock", ".log",
+    ".part", ".sqlite", ".sqlite3", ".swp", ".tmp", ".vscdb", ".vscdb-journal",
+]);
+
+const NOISY_FILE_NAMES = new Set(["desktop.ini", "thumbs.db"]);
+
+const NOISY_FILE_PREFIXES = [
+    "manifest", "network persistent state", "quotamanager", "secure preferences",
+];
+
+const PLATFORM_PROFILE_DIR_NAMES = {
+    win32:  ["AppData", "Application Data", "Cookies", "Local Settings", "NetHood", "PrintHood", "Recent", "SendTo", "Start Menu", "Templates"],
+    darwin: ["Library"],
+    linux:  ["snap"],
+};
+
+function isHiddenSegment(segment) {
+    return segment.length > 1 && segment.startsWith(".");
+}
+
+function isGeneratedOrHiddenDir(dirName) {
+    const lower = dirName.toLowerCase();
+    return isHiddenSegment(dirName) || GENERATED_DIR_NAMES.has(lower);
+}
+
+function isNoisyFile(filePath) {
+    const lowerPath = filePath.toLowerCase();
+    const lowerName = path.basename(lowerPath);
+    return (
+        NOISY_EXTENSIONS.has(path.extname(lowerName)) ||
+        NOISY_FILE_NAMES.has(lowerName) ||
+        NOISY_FILE_PREFIXES.some((prefix) => lowerName.startsWith(prefix))
+    );
+}
+
+function getProfileIgnoreDirs(home) {
+    const names = PLATFORM_PROFILE_DIR_NAMES[process.platform] || [];
+    return new Set(names.map((n) => path.join(home, n).toLowerCase()));
+}
+
+const TEXT_EXTENSIONS = new Set([
+    ".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx",
+    ".java", ".c", ".cpp", ".h", ".hpp", ".html", ".css",
+    ".json", ".xml", ".yml", ".yaml", ".sh", ".bat",
+]);
 
 export function registerFileIPC() {
+
     ipcMain.handle("get-desktop-files", async () => {
+        // ── 1. Ask the user to pick a directory ───────────────
         const { canceled, filePaths } = await dialog.showOpenDialog({
             properties: ["openDirectory"],
         });
 
-        if (canceled) return null;
+        if (canceled) return { canceled: true, scanned: 0, failed: 0 };
 
-        const TEXT_EXTENSIONS = new Set([
-            ".txt",
-            ".md",
-            ".py",
-            ".js",
-            ".ts",
-            ".tsx",
-            ".jsx",
-            ".java",
-            ".c",
-            ".cpp",
-            ".h",
-            ".hpp",
-            ".html",
-            ".css",
-            ".json",
-            ".xml",
-            ".yml",
-            ".yaml",
-            ".sh",
-            ".bat",
-        ]);
-
-        const results = [];
-        const stack = [filePaths[0]];
+        const rootDir = filePaths[0];
+        const stack   = [rootDir];
         const visited = new Set();
+        const profileIgnoreDirs = getProfileIgnoreDirs(os.homedir());
 
+        let scanned = 0;
+        let failed  = 0;
+
+        // ── 2. Walk the directory tree ─────────────────────────
         while (stack.length) {
             const currentDir = stack.pop();
             if (visited.has(currentDir)) continue;
@@ -53,38 +95,41 @@ export function registerFileIPC() {
                 const fullPath = path.join(currentDir, entry.name);
 
                 if (entry.isDirectory()) {
+                    // Skip hidden, generated, and OS-profile directories
+                    if (isGeneratedOrHiddenDir(entry.name)) continue;
+                    if (profileIgnoreDirs.has(fullPath.toLowerCase())) continue;
                     stack.push(fullPath);
                 } else if (entry.isFile()) {
+                    // Skip noisy / system-generated files
+                    if (isNoisyFile(fullPath)) continue;
+
                     const ext = path.extname(entry.name).toLowerCase();
-                    if (TEXT_EXTENSIONS.has(ext)) {
-                        try {
-                            const content = fs.readFileSync(fullPath, "utf-8");
-                            results.push({
-                                title: entry.name,
-                                path: fullPath,
-                                content: content,
-                            });
-                        } catch (err) {
-                            console.error(`Failed to read ${fullPath}:`, err);
+                    if (!TEXT_EXTENSIONS.has(ext)) continue;
+
+                    try {
+                        const result = await scanFile(fullPath);
+                        if (result) {
+                            scanned++;
                         }
+                    } catch (err) {
+                        console.error(`[file.ipc] Failed to scan ${fullPath}:`, err.message);
+                        failed++;
                     }
                 }
             }
         }
 
-        return results;
+        // ── 3. Return a summary (plain serialisable object) ────
+        return { canceled: false, root: rootDir, scanned, failed };
     });
 
-    ipcMain.handle('open-file', async (event, filePath) => {
-
+    ipcMain.handle("open-file", async (_event, filePath) => {
         const dir = path.dirname(filePath);
-
         const errorMessage = await shell.openPath(dir);
 
         if (errorMessage) {
             return { success: false, error: errorMessage };
         }
-
         return { success: true };
-    })
+    });
 }

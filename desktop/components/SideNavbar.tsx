@@ -63,8 +63,16 @@ const Sidebar = () => {
     }
     setFileLoading(true);
     try {
-      const files = await window.electronAPI.files.getDesktopFiles();
-      if (files) await window.electronAPI.notes.semanticInsert(files);
+      const result = await window.electronAPI.files.getDesktopFiles();
+
+      if (!result || result.canceled) {
+        // User dismissed the folder picker — just close
+        return;
+      }
+
+      console.log(
+        `[BrainOS] Import complete — scanned: ${result.scanned}, failed: ${result.failed}, root: ${result.root}`
+      );
     } catch (error) {
       console.error("Sync Error:", error);
     } finally {

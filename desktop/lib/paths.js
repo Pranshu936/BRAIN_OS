@@ -18,6 +18,7 @@ function resolveBrainOsDir() {
 export const BRAINOS_DIR = resolveBrainOsDir();
 export const EVENTS_LOG = path.join(BRAINOS_DIR, "Temp", "events.log");
 export const LAST_SEEN_FILE = path.join(BRAINOS_DIR, "Temp", "last_seen.json");
+export const SCAN_QUEUE_FILE = path.join(BRAINOS_DIR, "Temp", "scan_queue.json");
 export const PID_FILE = path.join(BRAINOS_DIR, "agent.pid");
 export const READY_FILE = path.join(BRAINOS_DIR, "agent.ready");
 export const LOG_FILE = path.join(BRAINOS_DIR, "agent.log");

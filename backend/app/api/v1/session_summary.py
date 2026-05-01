@@ -1,7 +1,7 @@
 from app.schemas.session_summanry import SessionSummary
 from app.services.summary_llm.groq import _call_groq, _build_prompt
 from app.services.summary_llm.parser import parse_llm_response
-from app.services.semantic_analysis.embedding import get_embedding_model
+from app.services.file_system.embedding import get_embedding_model
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/session", tags=["Session Summary"])

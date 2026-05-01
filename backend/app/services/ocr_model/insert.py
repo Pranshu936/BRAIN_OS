@@ -1,7 +1,7 @@
 from dotenv import load_dotenv
 from app.services.ocr_model.LLMI import humanize_response
 from app.services.ocr_model.normalize import clean_ocr_text
-from app.services.semantic_analysis.embedding import get_embedding_model
+from app.services.file_system.embedding import get_embedding_model
 from app.models.note import Note
 
 # Insert one image

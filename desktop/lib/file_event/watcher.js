@@ -3,7 +3,7 @@ import os from "os";
 import fs from "fs";
 import path from "path";
 import { insertFileEvent, lastFileEvent, updateFileEvent } from "./file_event.js";
-import { BRAINOS_DIR } from "../paths.js";
+import { BRAINOS_DIR, SCAN_QUEUE_FILE } from "../paths.js";
 
 let subscription = null;
 let activeLogFile = null;
@@ -188,6 +188,11 @@ export async function startGlobalWatcher({ onEvent, ...options } = {}) {
           };
 
           try {
+            if(entry.type === "CREATED" && !entry.name.startsWith(".")) {
+              const queue = JSON.parse(fs.readFileSync(SCAN_QUEUE_FILE) || '[]');
+              queue.push(entry);
+              fs.writeFileSync(SCAN_QUEUE_FILE, JSON.stringify(queue));
+            }
             const lastEvent = lastFileEvent();
             if(lastEvent && lastEvent.path === entry.path && lastEvent.type === entry.type) {
               updateFileEvent(lastEvent, entry);
