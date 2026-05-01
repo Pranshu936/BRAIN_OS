@@ -1,0 +1,35 @@
+import fs from "fs";
+import path from "path";
+import os from "os";
+import { fileURLToPath } from "url";
+
+function resolveBrainOsDir() {
+    if (process.env.BRAINOS_USER_DATA) return process.env.BRAINOS_USER_DATA;
+    if (process.platform === "win32") {
+        const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+        return path.join(appData, "brain-os");
+    }
+    if (process.platform === "darwin") {
+        return path.join(os.homedir(), "Library", "Application Support", "brain-os");
+    }
+    return path.join(os.homedir(), ".config", "brain-os");
+}
+
+export const BRAINOS_DIR = resolveBrainOsDir();
+export const EVENTS_LOG = path.join(BRAINOS_DIR, "Temp", "events.log");
+export const LAST_SEEN_FILE = path.join(BRAINOS_DIR, "Temp", "last_seen.json");
+export const SCAN_QUEUE_FILE = path.join(BRAINOS_DIR, "Temp", "scan_queue.json");
+export const PID_FILE = path.join(BRAINOS_DIR, "agent.pid");
+export const READY_FILE = path.join(BRAINOS_DIR, "agent.ready");
+export const LOG_FILE = path.join(BRAINOS_DIR, "agent.log");
+export const DATABASE = path.join(BRAINOS_DIR, "Database", "brainos.db");
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const exeExt = process.platform === "win32" ? ".exe" : "";
+export const SUMMARY_BINARY = path.join(__dirname, "..", "services", "memory", "dist", `session_summary${exeExt}`);
+export const SUMMARY_SCRIPT = path.join(__dirname, "..", "services", "memory", "summary.py");
+
+export function ensureBrainOsDir() {
+    fs.mkdirSync(BRAINOS_DIR, { recursive: true });
+}
+

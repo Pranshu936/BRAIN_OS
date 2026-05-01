@@ -7,17 +7,20 @@ import { spawn } from "child_process";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const desktopDir = path.resolve(__dirname, "..", "..");
+const repoRoot = path.resolve(desktopDir, "..");
 let shuttingDown = false;
 
 function getAgentLaunchTarget() {
   const ext = process.platform === "win32" ? ".exe" : "";
   if (process.env.BRAINOS_AGENT_BINARY) {
-    const binaryPath = process.env.BRAINOS_AGENT_BINARY;
+    const binaryPath = path.resolve(process.env.BRAINOS_AGENT_BINARY);
     const isJs = binaryPath.endsWith(".js");
     return {
       entryPath: binaryPath,
       spawnCommand: isJs ? "node" : binaryPath,
       spawnArgs: isJs ? [binaryPath, "--agent-mode"] : ["--agent-mode"],
+      cwd: path.dirname(binaryPath),
     };
   }
 
@@ -27,14 +30,16 @@ function getAgentLaunchTarget() {
       entryPath: binaryPath,
       spawnCommand: binaryPath,
       spawnArgs: ["--agent-mode"],
+      cwd: path.dirname(binaryPath),
     };
   }
 
-  const agentPath = path.join(__dirname, "agent.js");
+  const agentPath = path.join(repoRoot, "daemon", "agent.js");
   return {
     entryPath: agentPath,
     spawnCommand: "node",
     spawnArgs: [agentPath, "--agent-mode"],
+    cwd: path.dirname(agentPath),
   };
 }
 
@@ -109,6 +114,7 @@ function launchAgent() {
   const logStream = fs.openSync(LOG_FILE, "a");
 
   const child = spawn(target.spawnCommand, target.spawnArgs, {
+    cwd: target.cwd,
     detached: true,
     stdio: ["ignore", logStream, logStream],
     windowsHide: true

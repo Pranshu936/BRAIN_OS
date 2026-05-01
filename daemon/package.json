@@ -1,0 +1,17 @@
+{
+  "name": "brain-os-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "agent.js",
+  "scripts": {
+    "start": "node agent.js --agent-mode",
+    "rebuild": "npm rebuild better-sqlite3 sqlite-vec @parcel/watcher"
+  },
+  "dependencies": {
+    "@parcel/watcher": "^2.5.6",
+    "better-sqlite3": "^12.9.0",
+    "express": "^5.2.1",
+    "sqlite-vec": "^0.1.9"
+  }
+}

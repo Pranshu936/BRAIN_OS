@@ -4,20 +4,20 @@ if (global.gc) {
   setInterval(() => global.gc(), 30_000);
 }
 
-import { startCommandWatcher } from "../../lib/terminal/commandWatcher.js";
-import { replayMissedEvents } from "../../lib/terminal/commandWatcher.js";
-import { getLastProcessedTimestamp } from "../../lib/terminal/commandWatcher.js";
-import { startLogRotationService, stopLogRotationService } from "../../lib/terminal/logRotation.js";
-import { getLastSeenTimestamp, saveLastSeenTimestamp } from "../../lib/terminal/lastSeen.js";
-import { startGlobalWatcher, stopGlobalWatcher } from "../../lib/file_event/watcher.js";
+import { startCommandWatcher } from "./lib/terminal/commandWatcher.js";
+import { replayMissedEvents } from "./lib/terminal/commandWatcher.js";
+import { getLastProcessedTimestamp } from "./lib/terminal/commandWatcher.js";
+import { startLogRotationService, stopLogRotationService } from "./lib/terminal/logRotation.js";
+import { getLastSeenTimestamp, saveLastSeenTimestamp } from "./lib/terminal/lastSeen.js";
+import { startGlobalWatcher, stopGlobalWatcher } from "./lib/file_event/watcher.js";
 import fs from "fs";
 import path from "path";
-import { PID_FILE, READY_FILE } from "../../lib/paths.js";
-import { SessionDetector } from "../../lib/memory/sessionDetechtor.js";
-import { startBrowserServer } from "../../lib/browser/server.js";
-import { postSession } from "../../lib/memory/postSession.js";
-import { closeOpenSession, fixUnSummarized } from "../../lib/database_refresh.js";
-import { startRenderPing } from "../../scripts/renderPing.js";
+import { PID_FILE, READY_FILE } from "./lib/paths.js";
+import { SessionDetector } from "./lib/memory/sessionDetechtor.js";
+import { startBrowserServer } from "./lib/browser/server.js";
+import { postSession } from "./lib/memory/postSession.js";
+import { closeOpenSession, fixUnSummarized } from "./lib/database_refresh.js";
+import { startRenderPing } from "./scripts/renderPing.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
 const state = {
