@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import Depends, HTTPException, Header
 from uuid import UUID
 from jose import jwt, JWTError
@@ -13,7 +14,7 @@ ALGORITHM = settings.ALGORITHM
 
 
 async def get_current_user(
-    authorization: str | None = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
     db: AsyncSession = Depends(get_db)
 ):
     if not authorization:

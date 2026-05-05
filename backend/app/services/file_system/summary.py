@@ -1,10 +1,14 @@
 import logging
+import time
 
-from groq import Groq
 from app.core.config import settings
 from app.schemas.file_system import SummaryRequest
+from huggingface_hub import InferenceClient
 
 logger = logging.getLogger(__name__)
+
+# Qwen 2.5 72B Instruct - From sum.py
+MODEL_ID = "Qwen/Qwen2.5-72B-Instruct"
 
 # ── Prompt builder ─────────────────────────────────────────────
 
@@ -49,26 +53,58 @@ Rules:
 # ── LLM call ──────────────────────────────────────────────────
 
 def generate_summary(req: SummaryRequest) -> str:
-    if not settings.GROQ_API_KEY:
-        raise RuntimeError("GROQ_API_KEY is not set")
+    if not settings.HF_TOKEN:
+        raise RuntimeError("HF_TOKEN is not set")
 
-    client = Groq(api_key=settings.GROQ_API_KEY)
+    client = InferenceClient(token=settings.HF_TOKEN)
+    prompt = _build_prompt(req)
 
-    try:
-        response = client.chat.completions.create(
-            model=settings.GROQ_MODEL,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user",   "content": _build_prompt(req)},
-            ],
-            temperature=0.2,   # low = consistent, factual
-            max_tokens=150,    # allow slightly more room for 2-3 sentences
-        )
-    except Exception as e:
-        logger.error("[summary] Groq API call failed for %s: %s", req.file_name, e)
-        raise
+    messages = [
+        {
+            "role": "system", 
+            "content": SYSTEM_PROMPT
+        },
+        {
+            "role": "user", 
+            "content": prompt
+        }
+    ]
 
-    summary = response.choices[0].message.content.strip()
+    summary = ""
+    for attempt in range(3):
+        try:
+            # use chat_completion instead of text_generation
+            response = client.chat_completion(
+                messages=messages,
+                model=MODEL_ID,
+                max_tokens=100,
+                temperature=0.3
+            )
+            
+            summary = response.choices[0].message.content.strip()
+            break
+
+        except Exception as e:
+            error_msg = str(e)
+
+            # Handle error 503 (Model loading)
+            if "503" in error_msg or "loading" in error_msg.lower():
+                print(f"   Model loading... (Attempt {attempt+1}/3)")
+                time.sleep(15)
+                continue
+            
+            # Handle 404/400 (Model compatibility issues)
+            if "404" in error_msg:
+                 print(f"   Error 404: Model unavailable.")
+                 summary = "Model not found."
+                 break
+
+            print(f"   Error: {e}")
+            summary = "API Error"
+            break
+    else:
+        summary = "Server busy, try again."
+
     logger.info("[summary] %s → %r", req.file_name, summary[:80])
 
     if _is_generic(summary):
@@ -85,7 +121,7 @@ def _is_generic(summary: str) -> bool:
         "this file", "this code", "this script", "the file",
         "defines functions", "contains code", "no content",
         "api error", "i cannot", "i'm unable",
-        "sqlite indexer implementing",  # ← add this
+        "sqlite indexer implementing",
     ]
     lower = summary.lower()
     return len(summary) < 25 or any(p in lower for p in bad)
@@ -116,3 +152,26 @@ def _heuristic_fallback(req: SummaryRequest) -> str:
     lines = [l.strip() for l in best["text"].split("\n") if len(l.strip()) > 20]
     lead = lines[0] if lines else best["text"][:120]
     return f"{req.file_name}: {lead.strip()}"
+
+if __name__ == "__main__":
+    # Test request
+    mock_req = SummaryRequest(
+        file_name="math_utils.py",
+        extension=".py",
+        language="python",
+        size_bytes=1024,
+        chunks=[
+            {
+                "text": "def add(a, b):\n    \"\"\"Adds two numbers.\"\"\"\n    return a + b\n\ndef multiply(x, y):\n    return x * y",
+                "importance_score": 0.9,
+                "selection_reason": "core functions"
+            }
+        ]
+    )
+    
+    print("\n--- Testing generate_summary ---")
+    try:
+        result = generate_summary(mock_req)
+        print(f"\nResulting Summary:\n{result}")
+    except Exception as e:
+        print(f"\nFailed: {e}")

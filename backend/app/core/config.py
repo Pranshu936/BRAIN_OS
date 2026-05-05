@@ -16,5 +16,6 @@ class Settings:
         self.REQUEST_TIMEOUT_SECONDS = int(os.getenv("REQUEST_TIMEOUT_SECONDS", "30"))
         self.GROQ_API_URL = os.getenv("GROQ_API_URL")
         self.GROQ_MODEL = os.getenv("GROQ_MODEL")
+        self.QWEN_MODEL = os.getenv("QWEN_MODEL")
 
 settings = Settings()
