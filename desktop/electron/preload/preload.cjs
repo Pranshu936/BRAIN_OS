@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   files: {
     getDesktopFiles: () => ipcRenderer.invoke("get-desktop-files"),
     open: (filePath) => ipcRenderer.invoke("open-file", filePath),
+    cancelScan: () => ipcRenderer.invoke("cancel-scan"),
+    onScanProgress: (callback) => ipcRenderer.on("scan-progress", (_, data) => callback(data)),
+    removeScanProgress: () => ipcRenderer.removeAllListeners("scan-progress"),
   },
 
   notes: {

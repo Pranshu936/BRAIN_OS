@@ -65,8 +65,14 @@ const IMAGE_EXTENSIONS = new Set([
 ])
 
 export function registerFileIPC() {
+    let isScanCancelled = false;
 
-    ipcMain.handle("get-desktop-files", async () => {
+    ipcMain.handle("cancel-scan", () => {
+        isScanCancelled = true;
+        return { success: true };
+    });
+
+    ipcMain.handle("get-desktop-files", async (event) => {
         // ── 1. Ask the user to pick a directory ───────────────
         const { canceled, filePaths } = await dialog.showOpenDialog({
             properties: ["openDirectory"],
@@ -74,16 +80,19 @@ export function registerFileIPC() {
 
         if (canceled) return { canceled: true, scanned: 0, failed: 0 };
 
+        isScanCancelled = false;
         const rootDir = filePaths[0];
         const stack   = [rootDir];
         const visited = new Set();
         const profileIgnoreDirs = getProfileIgnoreDirs(os.homedir());
 
-        let scanned = 0;
-        let failed  = 0;
+        const filesToScan = [];
 
-        // ── 2. Walk the directory tree ─────────────────────────
+        // ── 2. Walk the directory tree (First pass to collect files) ───────────
         while (stack.length) {
+            if (isScanCancelled) {
+                return { canceled: true, root: rootDir, scanned: 0, failed: 0 };
+            }
             const currentDir = stack.pop();
             if (visited.has(currentDir)) continue;
             visited.add(currentDir);
@@ -112,22 +121,47 @@ export function registerFileIPC() {
                     const isImageFile = IMAGE_EXTENSIONS.has(ext);
                     if (!isTextFile && !isImageFile) continue;
 
-                    try {
-                        const result = isImageFile
-                            ? await scanImage(fullPath)
-                            : await scanFile(fullPath);
-                        if (result) {
-                            scanned++;
-                        }
-                    } catch (err) {
-                        console.error(`[file.ipc] Failed to scan ${fullPath}:`, err.message);
-                        failed++;
-                    }
+                    filesToScan.push({ fullPath, isImageFile });
                 }
             }
         }
 
-        // ── 3. Return a summary (plain serialisable object) ────
+        if (isScanCancelled) {
+            return { canceled: true, root: rootDir, scanned: 0, failed: 0 };
+        }
+
+        let scanned = 0;
+        let failed  = 0;
+        const total = filesToScan.length;
+
+        // ── 3. Process collected files ──────────────────────────────────────────
+        for (let i = 0; i < total; i++) {
+            if (isScanCancelled) {
+                return { canceled: true, root: rootDir, scanned, failed };
+            }
+
+            const fileInfo = filesToScan[i];
+            try {
+                const result = fileInfo.isImageFile
+                    ? await scanImage(fileInfo.fullPath)
+                    : await scanFile(fileInfo.fullPath);
+                if (result) {
+                    scanned++;
+                }
+            } catch (err) {
+                console.error(`[file.ipc] Failed to scan ${fileInfo.fullPath}:`, err.message);
+                failed++;
+            }
+
+            // Report progress
+            const progress = total > 0 ? Math.round(((i + 1) / total) * 100) : 100;
+            const currentFile = fileInfo.fullPath;
+            if (event && event.sender) {
+                event.sender.send("scan-progress", { progress, scanned, total, currentFile });
+            }
+        }
+
+        // ── 4. Return a summary (plain serialisable object) ────
         return { canceled: false, root: rootDir, scanned, failed };
     });
 

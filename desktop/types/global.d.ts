@@ -85,6 +85,10 @@ declare global {
         open: (
           filePath: string
         ) => Promise<{ success: boolean; error?: string }>
+
+        cancelScan: () => Promise<{ success: boolean; error?: string }>
+        onScanProgress: (callback: (data: { progress: number; scanned: number; total: number; currentFile?: string }) => void) => void
+        removeScanProgress: () => void
       }
 
       // =========================
