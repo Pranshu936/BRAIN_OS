@@ -11,7 +11,6 @@ import {
   Mic,
   Image as ImageIcon,
   Download,
-  Loader2,
   Brain,
 } from "lucide-react";
 import {
@@ -37,17 +36,38 @@ const Sidebar = () => {
   const [scanProgress, setScanProgress] = useState<number | null>(null);
   const [currentScanFile, setCurrentScanFile] = useState<string>("");
   const [scanDone, setScanDone] = useState(false);
+  const [indexedFilesCount, setIndexedFilesCount] = useState<number>(0);
+
+  const fetchIndexedFilesCount = async () => {
+    if (window.electronAPI?.files?.getIndexedFilesCount) {
+      const res = await window.electronAPI.files.getIndexedFilesCount();
+      if (res.success && res.count !== undefined) {
+        setIndexedFilesCount(res.count);
+      }
+    }
+  };
 
   useEffect(() => {
+    fetchIndexedFilesCount();
+  }, []);
+
+  useEffect(() => {
+    if (scanDone) {
+      fetchIndexedFilesCount();
+    }
+  }, [scanDone]);
+
+  useEffect(() => {
+    let handler: any;
     if (window.electronAPI?.files?.onScanProgress) {
-      window.electronAPI.files.onScanProgress((data) => {
+      handler = window.electronAPI.files.onScanProgress((data) => {
         setScanProgress(data.progress);
         if (data.currentFile) setCurrentScanFile(data.currentFile);
       });
     }
     return () => {
       if (window.electronAPI?.files?.removeScanProgress) {
-        window.electronAPI.files.removeScanProgress();
+        window.electronAPI.files.removeScanProgress(handler);
       }
     };
   }, []);
@@ -83,7 +103,7 @@ const Sidebar = () => {
   ];
 
   const memoryTypes = [
-    { id: "docs", label: "Documents", icon: FileText, count: 420 },
+    { id: "files", label: "Files", icon: FileText, count: indexedFilesCount },
     { id: "notes", label: "Notes", icon: StickyNote, count: 1205 },
     { id: "voice", label: "Voice Memos", icon: Mic, count: 85 },
     { id: "images", label: "Images", icon: ImageIcon, count: 310 },
@@ -183,7 +203,7 @@ const Sidebar = () => {
                 label={item.label}
                 count={item.count}
                 isActive={activeTab === item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleRedirect(item.id, `/${item.id}`)}
               />
             ))}
           </div>

@@ -140,6 +140,7 @@ function ensureBaseTables(db) {
             indexed_at       INTEGER,
             chunk_count      INTEGER DEFAULT 0,
             is_deleted       INTEGER DEFAULT 0,
+            failed_reason    TEXT,
             deleted_ts       INTEGER,
             recorded_at      INTEGER DEFAULT (unixepoch('now') * 1000)
         );

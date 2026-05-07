@@ -124,8 +124,8 @@ async function _reindexFile(filePath, nodeId, sessionUuid) {
  
     // ── Generate new file-level summary + embedding ───────────
     const newFileSummary = await _generateSummary(filePath, chunks);
-    if (!newFileSummary) {
-        updateNodeStatus(nodeId, "failed");
+    if (!newFileSummary || newFileSummary.error) {
+        updateNodeStatus(nodeId, "failed", newFileSummary?.error || "Unknown error");
         return;
     }
  
@@ -184,7 +184,7 @@ async function _generateSummary(filePath, chunks) {
         if (!res.ok) {
             const errText = await res.text().catch(() => "");
             console.warn(`[scanner] Summary failed (${res.status}) for ${filePath}: ${errText}`);
-            return null;
+            return { error: errText };
         }
         const data           = await res.json();
         const embeddingFlat  = Array.isArray(data.embedding?.[0])
@@ -193,7 +193,7 @@ async function _generateSummary(filePath, chunks) {
         return { summary: data.summary, embedding: embeddingFlat };
     } catch (err) {
         console.warn(`[scanner] Summary error for ${filePath}:`, err.message);
-        return null;
+        return { error: err.message };
     }
 }
 
@@ -223,8 +223,8 @@ export const scanFile = async (filePath) => {
  
     // ── Generate file summary + embedding ─────────────────────
     const fileSummary = await _generateSummary(filePath, chunks);
-    if (!fileSummary) {
-        updateNodeStatus(node.id, "failed");
+    if (!fileSummary || fileSummary.error) {
+        updateNodeStatus(node.id, "failed", fileSummary?.error || "Unknown error");
         return { path: filePath, nodeId: node.id, chunkCount: chunks.length, summary: null };
     }
  
@@ -254,7 +254,7 @@ export const scanImage = async (filePath) => {
         const res = await backendFormRequest("/image/summarize", "POST", formData);
         if (!res.ok) {
             const errText = await res.text().catch(() => "");
-            updateNodeStatus(node.id, "failed");
+            updateNodeStatus(node.id, "failed", errText);
             console.warn(`[scanner] Image summary failed (${res.status}) for ${filePath}: ${errText}`);
             return { path: filePath, nodeId: node.id, chunkCount: 0, summary: null };
         }
@@ -271,7 +271,7 @@ export const scanImage = async (filePath) => {
  
     } catch (err) {
         console.warn(`[scanner] Image scan error for ${filePath}:`, err.message);
-        updateNodeStatus(node.id, "failed");
+        updateNodeStatus(node.id, "failed", err.message);
         return { path: filePath, nodeId: node.id, chunkCount: 0, summary: null };
     }
 };

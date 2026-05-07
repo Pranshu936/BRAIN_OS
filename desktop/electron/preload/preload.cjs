@@ -25,8 +25,21 @@ contextBridge.exposeInMainWorld("electronAPI", {
     getDesktopFiles: () => ipcRenderer.invoke("get-desktop-files"),
     open: (filePath) => ipcRenderer.invoke("open-file", filePath),
     cancelScan: () => ipcRenderer.invoke("cancel-scan"),
-    onScanProgress: (callback) => ipcRenderer.on("scan-progress", (_, data) => callback(data)),
-    removeScanProgress: () => ipcRenderer.removeAllListeners("scan-progress"),
+    onScanProgress: (callback) => {
+      const handler = (_, data) => callback(data);
+      ipcRenderer.on("scan-progress", handler);
+      return handler;
+    },
+    removeScanProgress: (handler) => {
+      if (handler) {
+        ipcRenderer.removeListener("scan-progress", handler);
+      } else {
+        ipcRenderer.removeAllListeners("scan-progress");
+      }
+    },
+    getAllNodes: () => ipcRenderer.invoke("get-all-nodes"),
+    getNodeDetails: (nodeId) => ipcRenderer.invoke("get-node-details", nodeId),
+    getIndexedFilesCount: () => ipcRenderer.invoke("get-indexed-files-count"),
   },
 
   notes: {

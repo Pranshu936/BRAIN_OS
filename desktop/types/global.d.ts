@@ -87,8 +87,12 @@ declare global {
         ) => Promise<{ success: boolean; error?: string }>
 
         cancelScan: () => Promise<{ success: boolean; error?: string }>
-        onScanProgress: (callback: (data: { progress: number; scanned: number; total: number; currentFile?: string }) => void) => void
-        removeScanProgress: () => void
+        onScanProgress: (callback: (data: { progress: number; scanned: number; total: number; currentFile?: string }) => void) => any
+        removeScanProgress: (handler?: any) => void
+
+        getAllNodes: () => Promise<{ success: boolean, nodes?: any[], error?: string }>
+        getNodeDetails: (nodeId: string) => Promise<{ success: boolean, details?: any, error?: string }>
+        getIndexedFilesCount: () => Promise<{ success: boolean, count?: number, error?: string }>
       }
 
       // =========================

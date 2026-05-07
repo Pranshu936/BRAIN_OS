@@ -1,5 +1,5 @@
 import { extractChunks } from "./chunking.js";
-import { insertNode, findNodeByPath, saveChunk, saveFile } from "./file.js";
+import { insertNode, findNodeByPath, saveChunk, saveFile, updateNodeStatus } from "./file.js";
 import { backendFormRequest, backendRequest } from "../BackendRequest.js";
 import path from "path";
 import fs from "fs";
@@ -26,6 +26,7 @@ export const scanFile = async (filePath) => {
     // ── 2. Extract chunks ────────────────────────────────────
     const chunks = extractChunks(filePath, { maxChunks: 10, charLimit: 500 });
     if (!chunks || chunks.length === 0) {
+        updateNodeStatus(node.id, 'skipped', 'No extractable text chunks found');
         return null;
     }
 
@@ -93,12 +94,15 @@ export const scanFile = async (filePath) => {
             };
             saveFile(file);
             summary = file_summary.summary;
+            updateNodeStatus(node.id, 'indexed');
         } else {
             const errText = await summaryRes.text().catch(() => "");
             console.warn(`[scanner] Summary request failed (${summaryRes.status}) for ${filePath}: ${errText}`);
+            updateNodeStatus(node.id, 'failed', `Summary request failed (${summaryRes.status}): ${errText}`);
         }
     } catch (err) {
         console.warn(`[scanner] Summary error for ${filePath}:`, err.message);
+        updateNodeStatus(node.id, 'failed', err.message);
     }
 
     return {
@@ -147,12 +151,15 @@ export const scanImage = async (filePath) => {
             };
             saveFile(file);
             summary = imageSummary.summary;
+            updateNodeStatus(node.id, 'indexed');
         } else {
             const errText = await summaryRes.text().catch(() => "");
             console.warn(`[scanner] Image summary request failed (${summaryRes.status}) for ${filePath}: ${errText}`);
+            updateNodeStatus(node.id, 'failed', `Image summary request failed (${summaryRes.status}): ${errText}`);
         }
     } catch (err) {
         console.warn(`[scanner] Image summary error for ${filePath}:`, err.message);
+        updateNodeStatus(node.id, 'failed', err.message);
     }
 
     return {

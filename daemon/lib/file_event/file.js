@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS fs_nodes (
     -- soft delete — never remove from index
     is_deleted      INTEGER DEFAULT 0,  -- 0 | 1
     deleted_ts      INTEGER,
+
+    -- failed reason
+    failed_reason   TEXT,
  
     -- housekeeping
     recorded_at     INTEGER DEFAULT (unixepoch('now') * 1000)
@@ -282,7 +285,7 @@ export const softDeleteNode = (filePath) => {
     const nodeId = buildNodeId(filePath);
     db.prepare(`
         UPDATE fs_nodes
-        SET is_deleted = 1, deleted_ts = ?, index_status = 'indexed'
+        SET is_deleted = 1, deleted_ts = ?, index_status = 'indexed', chunk_count = 0
         WHERE id = ?
     `).run(Date.now(), nodeId);
     return nodeId;
@@ -293,9 +296,9 @@ export const findNodeByPath = (filePath) => {
     return select.get(filePath);
 }
 
-export const updateNodeStatus = (nodeId, status) => {
-    const update = db.prepare("UPDATE fs_nodes SET index_status = ?, indexed_at = ? WHERE id = ?");
-    update.run(status, Date.now(), nodeId);
+export const updateNodeStatus = (nodeId, status, failedReason = null) => {
+    const update = db.prepare("UPDATE fs_nodes SET index_status = ?, indexed_at = ?, failed_reason = ? WHERE id = ?");
+    update.run(status, Date.now(), failedReason, nodeId);
 }
 
 export const saveFile = (file) => {
@@ -430,6 +433,8 @@ export const saveChunk = (nodeId, chunk, embedding) => {
         toF32Blob(embedding)
     );
 
+    db.prepare(`UPDATE fs_nodes SET chunk_count = chunk_count + 1 WHERE id = ?`).run(nodeId);
+
     return chunkId;
 }
 
@@ -439,6 +444,6 @@ export const getFile = (fileId) => {
 }
 
 export const getChunks = (fileId) => {
-    const select = db.prepare(`SELECT * FROM fs_chunks WHERE node_id = ?`);
+    const select = db.prepare(`SELECT * FROM fs_chunks WHERE node_id = ? ORDER BY chunk_index ASC`);
     return select.all(fileId);
 }

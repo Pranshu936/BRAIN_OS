@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { scanFile, scanImage } from "../../lib/file_scanner/scanner.js";
+import { getAllNodes, getNodeDetails, getIndexedFilesCount } from "../../lib/file_scanner/file.js";
 
 // ── Ignore helpers (mirrors watcher.js logic) ──────────────────────────────
 const GENERATED_DIR_NAMES = new Set([
@@ -173,5 +174,35 @@ export function registerFileIPC() {
             return { success: false, error: errorMessage };
         }
         return { success: true };
+    });
+
+    ipcMain.handle("get-all-nodes", async () => {
+        try {
+            const nodes = getAllNodes();
+            return { success: true, nodes };
+        } catch (error) {
+            console.error("Failed to get all nodes:", error);
+            return { success: false, error: error.message };
+        }
+    });
+
+    ipcMain.handle("get-node-details", async (_event, nodeId) => {
+        try {
+            const details = getNodeDetails(nodeId);
+            return { success: true, details };
+        } catch (error) {
+            console.error("Failed to get node details:", error);
+            return { success: false, error: error.message };
+        }
+    });
+
+    ipcMain.handle("get-indexed-files-count", async () => {
+        try {
+            const count = getIndexedFilesCount();
+            return { success: true, count };
+        } catch (error) {
+            console.error("Failed to get indexed files count:", error);
+            return { success: false, error: error.message };
+        }
     });
 }
