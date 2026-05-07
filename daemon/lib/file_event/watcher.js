@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { insertFileEvent, lastFileEvent, updateFileEvent } from "./file_event.js";
 import { BRAINOS_DIR, SCAN_QUEUE_FILE } from "../paths.js";
+import { scanPath } from "./scanner.js";
 
 let subscription = null;
 let activeLogFile = null;
@@ -188,19 +189,22 @@ export async function startGlobalWatcher({ onEvent, ...options } = {}) {
           };
 
           try {
-            if(entry.type === "CREATED" && !entry.name.startsWith(".")) {
-              const queue = JSON.parse(fs.readFileSync(SCAN_QUEUE_FILE) || '[]');
-              queue.push(entry);
-              fs.writeFileSync(SCAN_QUEUE_FILE, JSON.stringify(queue));
-            }
-            const lastEvent = lastFileEvent();
-            if(lastEvent && lastEvent.path === entry.path && lastEvent.type === entry.type) {
-              updateFileEvent(lastEvent, entry);
-              return;
-            }
+            // if(entry.type === "CREATED" && !entry.name.startsWith(".")) {
+            //   const queue = JSON.parse(fs.readFileSync(SCAN_QUEUE_FILE) || '[]');
+            //   queue.push(entry);
+            //   fs.writeFileSync(SCAN_QUEUE_FILE, JSON.stringify(queue));
+            // }
+            // const lastEvent = lastFileEvent();
+            // if(lastEvent && lastEvent.path === entry.path && lastEvent.type === entry.type) {
+            //   updateFileEvent(lastEvent, entry);
+            //   return;
+            // }
 
             insertFileEvent(entry);
             onEvent?.(entry);
+            scanPath(entry.path, entry.type).catch((err) => {
+              console.error("[SCAN ERROR]", err.message);
+            });
           } catch (err) {
             console.error("[WATCHER DB ERROR]", err.message);
           }

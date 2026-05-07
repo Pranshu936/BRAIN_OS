@@ -1,0 +1,444 @@
+import Database from "better-sqlite3";
+import * as sqliteVec from "sqlite-vec";
+import { DATABASE } from "../paths.js";
+import path from "path";
+import fs from "fs";
+import crypto from "crypto";
+
+const dbDir = path.dirname(DATABASE);
+if (!fs.existsSync(dbDir)) {
+    fs.mkdirSync(dbDir, { recursive: true });
+}
+ 
+const db = new Database(DATABASE);
+db.pragma("journal_mode = WAL");
+db.pragma("foreign_keys = ON");
+sqliteVec.load(db);
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS fs_nodes (
+    id              TEXT PRIMARY KEY,
+ 
+    -- identity
+    path            TEXT NOT NULL UNIQUE,
+    name            TEXT NOT NULL,      -- basename
+    extension       TEXT,               -- lowercased, e.g. ".pdf" ".py" ""
+    node_type       TEXT NOT NULL,      -- 'file'
+    parent_path     TEXT,               -- parent dir path (for tree traversal)
+ 
+    -- disk metadata
+    size_bytes      INTEGER,
+    created_ts      INTEGER,            -- epoch ms from fs.stat
+    modified_ts     INTEGER,            -- epoch ms from fs.stat
+    last_accessed_ts INTEGER,
+ 
+    -- indexing state
+    index_status    TEXT DEFAULT 'pending',
+    -- 'pending'   → not yet processed
+    -- 'indexed'   → summary + embedding written
+    -- 'skipped'   → binary/too large/unsupported type
+    -- 'failed'    → indexing attempted but errored
+    indexed_at      INTEGER,            -- epoch ms of last successful index
+    chunk_count     INTEGER DEFAULT 0,
+ 
+    -- soft delete — never remove from index
+    is_deleted      INTEGER DEFAULT 0,  -- 0 | 1
+    deleted_ts      INTEGER,
+ 
+    -- housekeeping
+    recorded_at     INTEGER DEFAULT (unixepoch('now') * 1000)
+);
+
+CREATE INDEX IF NOT EXISTS idx_fs_nodes_path        ON fs_nodes(path);
+CREATE INDEX IF NOT EXISTS idx_fs_nodes_parent      ON fs_nodes(parent_path);
+CREATE INDEX IF NOT EXISTS idx_fs_nodes_extension   ON fs_nodes(extension);
+CREATE INDEX IF NOT EXISTS idx_fs_nodes_modified    ON fs_nodes(modified_ts DESC);
+CREATE INDEX IF NOT EXISTS idx_fs_nodes_status      ON fs_nodes(index_status) WHERE is_deleted = 0;
+CREATE INDEX IF NOT EXISTS idx_fs_nodes_deleted     ON fs_nodes(is_deleted, deleted_ts);
+
+CREATE TABLE IF NOT EXISTS fs_metadata (
+    id              TEXT PRIMARY KEY,
+    node_id         TEXT NOT NULL REFERENCES fs_nodes(id) ON DELETE CASCADE,
+
+    -- content fingerprint
+    summary         TEXT,               -- LLM or heuristic summary, max ~300 chars
+
+    -- file-level embedding (of the summary — NOT an average of chunks)
+    embedding       F32_BLOB(384),
+
+    updated_at      INTEGER DEFAULT (unixepoch('now') * 1000)
+);
+
+CREATE INDEX IF NOT EXISTS idx_fs_metadata_node     ON fs_metadata(node_id);
+
+CREATE TABLE IF NOT EXISTS fs_chunks (
+    id              TEXT PRIMARY KEY,
+    node_id         TEXT NOT NULL REFERENCES fs_nodes(id) ON DELETE CASCADE,
+
+    chunk_index     INTEGER NOT NULL,   -- position in file (0-based)
+    chunk_text      TEXT NOT NULL,      -- capped at 500 chars for storage
+    char_offset     INTEGER,            -- byte offset in original file
+    importance_score REAL DEFAULT 0.5, -- score used to select this chunk
+
+    -- which tier selected this chunk
+    selection_reason TEXT,
+    -- 'structural_start' | 'structural_end'
+    -- | 'importance_top' | 'coverage_middle'
+
+    embedding       F32_BLOB(384),
+
+    created_at      INTEGER DEFAULT (unixepoch('now') * 1000)
+);
+
+CREATE INDEX IF NOT EXISTS idx_fs_chunks_node       ON fs_chunks(node_id);
+CREATE INDEX IF NOT EXISTS idx_fs_chunks_node_order ON fs_chunks(node_id, chunk_index);
+
+-- ── History: one row per significant content change ───────────
+-- Stores what the file WAS before the update — not the new version.
+-- Enables queries like "I had JWT notes somewhere" even after the
+-- file was refactored into something else entirely.
+CREATE TABLE IF NOT EXISTS fs_node_history (
+    id                  TEXT PRIMARY KEY,
+    node_id             TEXT NOT NULL REFERENCES fs_nodes(id) ON DELETE CASCADE,
+ 
+    -- snapshot of the OLD state (before the change that triggered this record)
+    prev_summary        TEXT,
+    prev_embedding      F32_BLOB(384),
+ 
+    -- what the file structure looked like before
+    -- JSON array of structural unit names: ["encrypt_packet", "hkdf_expand"]
+    -- built from chunk selection_reason + chunk_text first lines
+    structural_fingerprint TEXT,
+ 
+    -- how much the content changed: cosine distance between old and new embedding
+    -- 0.0 = identical, 1.0 = completely different
+    -- only written after the new embedding is generated
+    change_magnitude    REAL,
+ 
+    -- context: which session was active during this change
+    session_uuid        TEXT,
+ 
+    -- why was this snapshot triggered
+    change_trigger      TEXT,
+    -- 'semantic_drift'      → embedding distance exceeded threshold
+    -- 'size_threshold'      → file size changed > 20%
+    -- 'structural_change'   → structural fingerprint changed
+    -- 'session_boundary'    → session closed while file had pending changes
+ 
+    captured_at         INTEGER DEFAULT (unixepoch('now') * 1000)
+);
+ 
+CREATE INDEX IF NOT EXISTS idx_fs_history_node    ON fs_node_history(node_id);
+CREATE INDEX IF NOT EXISTS idx_fs_history_ts      ON fs_node_history(captured_at DESC);
+CREATE INDEX IF NOT EXISTS idx_fs_history_session ON fs_node_history(session_uuid) WHERE session_uuid IS NOT NULL;
+
+`);
+
+function buildNodeId(filePath) {
+    return crypto.createHash("sha1").update(filePath).digest("hex");
+}
+
+// Convert a JS float array → binary Buffer for sqlite-vec F32_BLOB columns.
+// better-sqlite3 cannot bind a plain array to a single ? placeholder.
+function toF32Blob(floatArray) {
+    if (!floatArray || floatArray.length === 0) return null;
+    return Buffer.from(new Float32Array(floatArray).buffer);
+}
+
+function fromF32Blob(buffer) {
+    if (!buffer) return null;
+    return Array.from(new Float32Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / 4));
+}
+
+function cosineDistance(a, b) {
+    if (!a || !b || a.length !== b.length) return null;
+
+    let dot = 0;
+    let magA = 0;
+    let magB = 0;
+
+    for (let i = 0; i < a.length; i++) {
+        dot += a[i] * b[i];
+        magA += a[i] * a[i];
+        magB += b[i] * b[i];
+    }
+
+    return magA && magB ? 1 - (dot / (Math.sqrt(magA) * Math.sqrt(magB))) : null;
+}
+
+function chunkText(chunk) {
+    return chunk.chunk_text ?? chunk.text ?? "";
+}
+
+function buildStructuralFingerprint(chunks) {
+    if (!chunks?.length) return null;
+
+    const names = chunks
+        .map(chunkText)
+        .map((text) => text.split("\n").find((line) => line.trim().length > 3) ?? "")
+        .map((line) => line.trim().slice(0, 80))
+        .filter(Boolean);
+
+    return names.length ? JSON.stringify(names) : null;
+}
+
+const SEMANTIC_DRIFT_THRESHOLD = 0.15;
+const SIZE_CHANGE_THRESHOLD = 0.20;
+
+function assessSignificance(oldNode, oldMeta, newSizeBytes, newEmbedding) {
+    if (oldNode?.size_bytes && newSizeBytes) {
+        const sizeRatio = Math.abs(newSizeBytes - oldNode.size_bytes) / oldNode.size_bytes;
+        if (sizeRatio >= SIZE_CHANGE_THRESHOLD) {
+            return { significant: true, trigger: "size_threshold", distance: null };
+        }
+    }
+
+    if (!oldMeta?.embedding || !newEmbedding) {
+        return { significant: false, trigger: null, distance: null };
+    }
+
+    const distance = cosineDistance(fromF32Blob(oldMeta.embedding), newEmbedding);
+    return distance !== null && distance >= SEMANTIC_DRIFT_THRESHOLD
+        ? { significant: true, trigger: "semantic_drift", distance }
+        : { significant: false, trigger: null, distance };
+}
+
+export const insertNode = (filePath) => {
+    const nodeId = buildNodeId(filePath);
+    const now = Date.now();
+    let stat;
+    try {
+        stat = fs.statSync(filePath);
+        if (!stat.isFile()) return null;
+    } catch {
+        return null;
+    }
+
+    const insert = db.prepare(`
+        INSERT OR IGNORE INTO fs_nodes (id, path, name, extension, node_type, parent_path, size_bytes, created_ts, modified_ts, last_accessed_ts, index_status, indexed_at, chunk_count, is_deleted, deleted_ts, recorded_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    insert.run(
+        nodeId,
+        filePath,
+        path.basename(filePath),
+        path.extname(filePath).toLowerCase(),
+        "file",
+        path.dirname(filePath),
+        stat.size,
+        stat.birthtimeMs,
+        stat.mtimeMs,
+        stat.atimeMs,
+        "pending",
+        null,
+        0,
+        0,
+        null,
+        now,
+    );
+
+    return nodeId;
+}
+
+export const updateNode = (filePath) => {
+    const nodeId = buildNodeId(filePath);
+    let stat;
+
+    try {
+        stat = fs.statSync(filePath);
+        if (!stat.isFile()) return null;
+    } catch {
+        return null;
+    }
+
+    db.prepare(`
+        UPDATE fs_nodes SET
+            name = ?,
+            extension = ?,
+            parent_path = ?,
+            size_bytes = ?,
+            modified_ts = ?,
+            last_accessed_ts = ?,
+            index_status = CASE WHEN modified_ts != ? THEN 'pending' ELSE index_status END,
+            is_deleted = 0,
+            deleted_ts = NULL
+        WHERE id = ?
+    `).run(
+        path.basename(filePath),
+        path.extname(filePath).toLowerCase(),
+        path.dirname(filePath),
+        stat.size,
+        stat.mtimeMs,
+        stat.atimeMs,
+        stat.mtimeMs,
+        nodeId,
+    );
+
+    return nodeId;
+}
+
+export const softDeleteNode = (filePath) => {
+    const nodeId = buildNodeId(filePath);
+    db.prepare(`
+        UPDATE fs_nodes
+        SET is_deleted = 1, deleted_ts = ?, index_status = 'indexed'
+        WHERE id = ?
+    `).run(Date.now(), nodeId);
+    return nodeId;
+}
+
+export const findNodeByPath = (filePath) => {
+    const select = db.prepare("SELECT * FROM fs_nodes WHERE path = ?");
+    return select.get(filePath);
+}
+
+export const updateNodeStatus = (nodeId, status) => {
+    const update = db.prepare("UPDATE fs_nodes SET index_status = ?, indexed_at = ? WHERE id = ?");
+    update.run(status, Date.now(), nodeId);
+}
+
+export const saveFile = (file) => {
+    const fileId = crypto.randomUUID();
+
+    const update = db.prepare(`
+        UPDATE fs_metadata
+        SET summary = ?, embedding = ?, updated_at = ?
+        WHERE node_id = ?
+    `);
+    const updated = update.run(
+        file.summary,
+        toF32Blob(file.embedding),
+        Date.now(),
+        file.nodeId,
+    );
+
+    if (updated.changes) return fileId;
+
+    db.prepare(`
+        INSERT INTO fs_metadata (id, node_id, summary, embedding)
+        VALUES (?, ?, ?, ?)
+    `).run(
+        fileId,
+        file.nodeId,
+        file.summary,
+        toF32Blob(file.embedding)
+    );
+
+    return fileId;
+}
+
+export const replaceChunks = db.transaction((nodeId, chunks, embeddings = []) => {
+    db.prepare("DELETE FROM fs_chunks WHERE node_id = ?").run(nodeId);
+
+    const insert = db.prepare(`
+        INSERT INTO fs_chunks (id, node_id, chunk_index, chunk_text, char_offset, importance_score, selection_reason, embedding)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    chunks.forEach((chunk, index) => {
+        insert.run(
+            crypto.randomUUID(),
+            nodeId,
+            chunk.index,
+            chunk.text,
+            chunk.charOffset ?? null,
+            chunk.importanceScore ?? chunk.importance_score ?? 0.5,
+            chunk.selection_reason ?? null,
+            toF32Blob(embeddings[index])
+        );
+    });
+
+    db.prepare("UPDATE fs_nodes SET chunk_count = ? WHERE id = ?").run(chunks.length, nodeId);
+});
+
+export const snapshotIfSignificant = (nodeId, newEmbedding, newChunks, opts = {}) => {
+    const node = opts.oldNode ?? db.prepare("SELECT * FROM fs_nodes WHERE id = ?").get(nodeId);
+    const oldMeta = db.prepare(`
+        SELECT * FROM fs_metadata
+        WHERE node_id = ?
+        ORDER BY updated_at DESC
+        LIMIT 1
+    `).get(nodeId);
+
+    if (!node || !oldMeta) return { snapshotted: false, trigger: null, distance: null };
+
+    const newSizeBytes = opts.newSizeBytes ?? db.prepare(
+        "SELECT size_bytes FROM fs_nodes WHERE id = ?"
+    ).get(nodeId)?.size_bytes;
+
+    const { significant, trigger, distance } = opts.forceTrigger
+        ? { significant: true, trigger: opts.forceTrigger, distance: null }
+        : assessSignificance(node, oldMeta, newSizeBytes, newEmbedding);
+
+    const oldChunks = db.prepare(`
+        SELECT * FROM fs_chunks
+        WHERE node_id = ?
+        ORDER BY chunk_index ASC
+    `).all(nodeId);
+    const oldFingerprint = buildStructuralFingerprint(oldChunks);
+    const newFingerprint = buildStructuralFingerprint(newChunks);
+    const structureChanged = oldFingerprint !== newFingerprint;
+
+    if (!significant && !structureChanged) {
+        return { snapshotted: false, trigger, distance: distance ?? null };
+    }
+
+    const finalTrigger = structureChanged ? "structural_change" : trigger;
+    const finalDistance = distance ?? (
+        oldMeta.embedding && newEmbedding
+            ? cosineDistance(fromF32Blob(oldMeta.embedding), newEmbedding)
+            : null
+    );
+
+    db.prepare(`
+        INSERT INTO fs_node_history
+            (id, node_id, prev_summary, prev_embedding, structural_fingerprint,
+             change_magnitude, session_uuid, change_trigger, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+        crypto.randomUUID(),
+        nodeId,
+        oldMeta.summary ?? null,
+        oldMeta.embedding ?? null,
+        oldFingerprint,
+        finalDistance,
+        opts.sessionUuid ?? null,
+        finalTrigger,
+        Date.now(),
+    );
+
+    return { snapshotted: true, trigger: finalTrigger, distance: finalDistance };
+};
+
+export const saveChunk = (nodeId, chunk, embedding) => {
+    const chunkId = crypto.randomUUID();
+
+    const insert = db.prepare(`
+        INSERT INTO fs_chunks (id, node_id, chunk_index, chunk_text, char_offset, importance_score, selection_reason, embedding)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    insert.run(
+        chunkId,
+        nodeId,
+        chunk.index,
+        chunk.text,
+        chunk.charOffset,
+        chunk.importanceScore,
+        chunk.selection_reason,
+        toF32Blob(embedding)
+    );
+
+    return chunkId;
+}
+
+export const getFile = (fileId) => {
+    const select = db.prepare(`SELECT * FROM fs_metadata WHERE id = ?`);
+    return select.get(fileId);
+}
+
+export const getChunks = (fileId) => {
+    const select = db.prepare(`SELECT * FROM fs_chunks WHERE node_id = ?`);
+    return select.all(fileId);
+}
