@@ -66,7 +66,7 @@ function computeSettleDelay(nodeId) {
     return MANUAL_SAVE_SETTLE_MS;                    // slow/manual saves
 }
 
-function scheduleReindex(nodeId, filePath, sessionUuid) {
+function scheduleReindex(nodeId, filePath) {
     const now    = Date.now();
     const entry  = _debounceMap.get(nodeId);
  
@@ -83,16 +83,16 @@ function scheduleReindex(nodeId, filePath, sessionUuid) {
     const timer = setTimeout(async () => {
         _debounceMap.delete(nodeId);
         console.log(`[scanner] File settled, re-indexing: ${filePath}`);
-        await _reindexFile(filePath, nodeId, sessionUuid);
+        await _reindexFile(filePath, nodeId);
     }, delay);
  
     // Keep the process from staying alive for the timer alone
     if (timer.unref) timer.unref();
  
-    _debounceMap.set(nodeId, { timer, filePath, eventTimes, sessionUuid });
+    _debounceMap.set(nodeId, { timer, filePath, eventTimes });
 }
 
-async function _reindexFile(filePath, nodeId, sessionUuid) {
+async function _reindexFile(filePath, nodeId) {
     const oldNode = findNodeByPath(filePath);
 
     // Update disk metadata on the node
@@ -133,7 +133,7 @@ async function _reindexFile(filePath, nodeId, sessionUuid) {
     const newSizeBytes = fs.statSync(filePath).size;
  
     // ── Snapshot BEFORE overwriting if change is significant ──
-    snapshotIfSignificant(nodeId, newEmbedding, chunks, { oldNode, newSizeBytes, sessionUuid });
+    snapshotIfSignificant(nodeId, newEmbedding, chunks, { oldNode, newSizeBytes });
  
     // ── Overwrite chunks and metadata with new versions ───────
     replaceChunks(nodeId, chunks, chunkEmbeddings);
@@ -299,16 +299,16 @@ const ACTIONS = {
         updateNode(filePath);
         return scanner(filePath);
     },
-    MODIFIED: async (filePath, sessionUuid) => {
+    MODIFIED: async (filePath) => {
         const scanner = getScanner(filePath);
         if (!scanner) return null;
 
         const node = findNodeByPath(filePath);
-        if (!node) return ACTIONS.CREATED(filePath, sessionUuid);
+        if (!node) return ACTIONS.CREATED(filePath);
 
         updateNode(filePath);
-        scheduleReindex(node.id, filePath, sessionUuid);
-        return { path: filePath, nodeId: node.id, scheduled: true };
+        scheduleReindex(node.id, filePath);
+        return { path: filePath, nodeId: node.id, scheduled: true, diff };
     },
     DELETED: async (filePath) => {
         const node = findNodeByPath(filePath);
@@ -320,6 +320,6 @@ const ACTIONS = {
     },
 }
 
-export const scanPath = async (filePath, type = "CREATED", sessionUuid = null) => {
-    return ACTIONS[type]?.(filePath, sessionUuid) ?? null;
+export const scanPath = async (filePath, type = "CREATED") => {
+    return ACTIONS[type]?.(filePath) ?? null;
 }
