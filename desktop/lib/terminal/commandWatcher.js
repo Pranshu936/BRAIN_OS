@@ -49,6 +49,7 @@ function parseLine(line) {
     if (!Number.isFinite(timestamp) || timestamp <= 0) return null;
 
     return {
+        entryType: "terminal",
         timestamp,
         exitCode: exitCode.trim(),
         cwd: cwd.trim(),

@@ -10,19 +10,24 @@ import { getLastProcessedTimestamp } from "./lib/terminal/commandWatcher.js";
 import { startLogRotationService, stopLogRotationService } from "./lib/terminal/logRotation.js";
 import { getLastSeenTimestamp, saveLastSeenTimestamp } from "./lib/terminal/lastSeen.js";
 import { startGlobalWatcher, stopGlobalWatcher } from "./lib/file_event/watcher.js";
+import {
+  replayMissedFileWatcherEvents,
+  startFileWatcherLogWatcher,
+  stopFileWatcherLogWatcher,
+} from "./services/file_system/scanner.js";
 import fs from "fs";
 import path from "path";
 import { PID_FILE, READY_FILE } from "./lib/paths.js";
 import { SessionDetector } from "./lib/memory/sessionDetechtor.js";
 import { startBrowserServer } from "./lib/browser/server.js";
-import { postSession } from "./lib/memory/postSession.js";
-import { closeOpenSession, fixUnSummarized } from "./lib/database_refresh.js";
+import { recoverMemorySessions } from "./lib/memory/sessionRecovery.js";
 import { startRenderPing } from "./scripts/renderPing.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
 const state = {
   commandWatcher: null,
   browserServer: null,
+  fileScannerLogWatcher: null,
   isShuttingDown: false,
   sessionDetector: null,
   renderPing: null,
@@ -58,15 +63,20 @@ async function shutdown(signal) {
 
   console.log(`[BrainOS Agent] shutting down (${signal})`);
 
-  // stop all monitors in parallel
   await Promise.allSettled([
-    state.sessionDetector?.flush(),
     state.browserServer?.stop(),
     state.commandWatcher?.stop(),
     state.renderPing?.stop(),
     stopLogRotationService(),
     stopGlobalWatcher(),
     saveLastSeenTimestamp(getLastProcessedTimestamp()),
+  ]);
+
+  await replayMissedFileWatcherEvents();
+
+  await Promise.allSettled([
+    state.sessionDetector?.flush(),
+    stopFileWatcherLogWatcher(),
   ]);
 
   clearPid();
@@ -85,10 +95,12 @@ async function startAgent() {
 
   try {
 
-    // Close any open sessions
-    const changes = await closeOpenSession();
-    if (changes > 0) {
-      console.log(`[BrainOS Agent] closed ${changes} open sessions`);
+    // Recover any memory sessions that were left open or unprocessed.
+    const recoveredSessions = await recoverMemorySessions();
+    if (recoveredSessions.recovered || recoveredSessions.posted || recoveredSessions.trashed) {
+      console.log(
+        `[BrainOS Agent] recovered memory sessions: closed=${recoveredSessions.recovered}, posted=${recoveredSessions.posted}, trashed=${recoveredSessions.trashed}`
+      );
     }
 
     // Session Detector
@@ -96,9 +108,6 @@ async function startAgent() {
       onSessionClose: (event) => {
         if (event.type === "session") {
           console.log(`[BrainOS Agent] session closed: ${event.session.id}`);
-          postSession(event.session).catch((err) =>
-            console.error("[BrainOS Agent] postSession error:", err)
-          );
         }
       },
     });
@@ -122,6 +131,10 @@ async function startAgent() {
     state.commandWatcher = commandWatcher;
     startLogRotationService();
     
+    // File scanner log watcher
+    await replayMissedFileWatcherEvents();
+    state.fileScannerLogWatcher = startFileWatcherLogWatcher();
+
     // File watcher
     await startGlobalWatcher({
       onEvent: (event) => {
@@ -143,11 +156,13 @@ async function startAgent() {
     // Keep Render backend awake
     state.renderPing = startRenderPing();
 
-    // Fix any unsummarized sessions
+    // Retry closed session files that could not be summarized on the first pass.
     setTimeout(async () => {
-      const count = await fixUnSummarized(postSession);
-      if (count > 0) {
-        console.log(`[BrainOS Agent] fixed ${count} unsummarized sessions`);
+      const retry = await recoverMemorySessions({ recoverOpen: false });
+      if (retry.recovered || retry.posted || retry.trashed) {
+        console.log(
+          `[BrainOS Agent] retried memory sessions: closed=${retry.recovered}, posted=${retry.posted}, trashed=${retry.trashed}`
+        );
       }
     }, 2 * 60000);
 

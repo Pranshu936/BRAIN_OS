@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
-import { DATABASE } from "../paths.js";
+import { DATABASE } from "../../lib/paths.js";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
@@ -302,7 +302,7 @@ export const updateNodeStatus = (nodeId, status, failedReason = null) => {
 }
 
 export const saveFile = (file) => {
-    const fileId = crypto.randomUUID();
+    const fileId = file.id || crypto.randomUUID();
 
     const update = db.prepare(`
         UPDATE fs_metadata
@@ -400,7 +400,7 @@ export const snapshotIfSignificant = (nodeId, newEmbedding, newChunks, opts = {}
              change_magnitude, session_uuid, change_trigger, captured_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-        crypto.randomUUID(),
+        opts.historyId || crypto.randomUUID(),
         nodeId,
         oldMeta.summary ?? null,
         oldMeta.embedding ?? null,
@@ -441,6 +441,16 @@ export const saveChunk = (nodeId, chunk, embedding) => {
 export const getFile = (fileId) => {
     const select = db.prepare(`SELECT * FROM fs_metadata WHERE id = ?`);
     return select.get(fileId);
+}
+
+export const getLastHistory = (nodeId) => {
+    const select = db.prepare(`
+        SELECT * FROM fs_node_history
+        WHERE node_id = ?
+        ORDER BY captured_at DESC
+        LIMIT 1
+    `);
+    return select.get(nodeId);
 }
 
 export const getChunks = (fileId) => {

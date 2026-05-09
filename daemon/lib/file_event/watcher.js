@@ -2,21 +2,11 @@ import watcher from "@parcel/watcher";
 import os from "os";
 import fs from "fs";
 import path from "path";
-import { insertFileEvent, lastFileEvent, updateFileEvent } from "./file_event.js";
-import { BRAINOS_DIR, SCAN_QUEUE_FILE } from "../paths.js";
-import { scanPath } from "./scanner.js";
+import crypto from "crypto";
+import { FILE_WATCHER_LOG } from "../paths.js";
 
 let subscription = null;
-let activeLogFile = null;
 let broadcastEvent = null;
-
-function defaultLogFile() {
-  return path.join(BRAINOS_DIR, "Temp", "file-activity.log");
-}
-
-function resolveLogFile() {
-  return activeLogFile || defaultLogFile();
-}
 
 function normalizePath(inputPath) {
   const resolved = path.resolve(inputPath);
@@ -84,6 +74,8 @@ const NOISY_EXTENSIONS = [
   ".ldb",
   ".lock",
   ".log",
+  ".log1",
+  ".log2",
   ".part",
   ".sqlite",
   ".sqlite3",
@@ -96,6 +88,8 @@ const NOISY_EXTENSIONS = [
 const NOISY_FILE_NAMES = new Set([
   "desktop.ini",
   "thumbs.db",
+  "ntuser.dat.log1",
+  "ntuser.dat.log2",
 ]);
 
 const NOISY_FILE_PREFIXES = [
@@ -142,11 +136,7 @@ function isNoisyFile(filePath) {
   );
 }
 
-function shouldIgnoreEventPath(filePath, { home, ignoredDirs, ignoredExactPaths }) {
-  if (ignoredExactPaths.some((ignoredPath) => normalizePath(filePath) === normalizePath(ignoredPath))) {
-    return true;
-  }
-
+function shouldIgnoreEventPath(filePath, { home, ignoredDirs }) {
   if (ignoredDirs.some((dir) => isPathInside(filePath, dir))) {
     return true;
   }
@@ -158,16 +148,47 @@ function shouldIgnoreEventPath(filePath, { home, ignoredDirs, ignoredExactPaths 
   return isNoisyFile(filePath);
 }
 
+function ensureWatcherLogFile() {
+  try {
+    const stat = fs.statSync(FILE_WATCHER_LOG);
+    if (stat.isDirectory()) {
+      fs.rmSync(FILE_WATCHER_LOG, { recursive: true, force: true });
+    }
+  } catch {}
+
+  if (!fs.existsSync(FILE_WATCHER_LOG)) {
+    fs.mkdirSync(path.dirname(FILE_WATCHER_LOG), { recursive: true });
+    fs.writeFileSync(FILE_WATCHER_LOG, "[]", "utf8");
+  }
+}
+
+function readWatcherLog() {
+  ensureWatcherLogFile();
+  try {
+    const raw = fs.readFileSync(FILE_WATCHER_LOG, "utf8").trim();
+    if (!raw) return [];
+    const entries = JSON.parse(raw);
+    return Array.isArray(entries) ? entries : [];
+  } catch (err) {
+    console.error("[WATCHER LOG ERROR]", err.message);
+    return [];
+  }
+}
+
+function appendWatcherLog(entry) {
+  const entries = readWatcherLog();
+  entries.push(entry);
+  fs.writeFileSync(FILE_WATCHER_LOG, JSON.stringify(entries, null, 2), "utf8");
+}
+
 export async function startGlobalWatcher({ onEvent, ...options } = {}) {
   if (subscription) return;
 
   const home = os.homedir();
-  activeLogFile = options.logFile || defaultLogFile();
+  ensureWatcherLogFile();
   broadcastEvent = typeof options.broadcast === "function" ? options.broadcast : null;
-  const ignoredExactPaths = [resolveLogFile()].filter(fs.existsSync);
 
   const ignoredDirs = [
-    BRAINOS_DIR,
     ...getProfileIgnoreDirs(home),
   ].filter(fs.existsSync);
 
@@ -178,9 +199,11 @@ export async function startGlobalWatcher({ onEvent, ...options } = {}) {
         if (err) return console.error("[WATCHER ERROR]", err.message);
 
         events.forEach((event) => {
-          if (shouldIgnoreEventPath(event.path, { home, ignoredDirs, ignoredExactPaths })) return;
+          if (shouldIgnoreEventPath(event.path, { home, ignoredDirs })) return;
 
           const entry = {
+            id: crypto.randomUUID(),
+            entryType: "file",
             type: normalizeEvent(event.type),
             path: event.path,
             name: path.basename(event.path),
@@ -189,22 +212,8 @@ export async function startGlobalWatcher({ onEvent, ...options } = {}) {
           };
 
           try {
-            // if(entry.type === "CREATED" && !entry.name.startsWith(".")) {
-            //   const queue = JSON.parse(fs.readFileSync(SCAN_QUEUE_FILE) || '[]');
-            //   queue.push(entry);
-            //   fs.writeFileSync(SCAN_QUEUE_FILE, JSON.stringify(queue));
-            // }
-            // const lastEvent = lastFileEvent();
-            // if(lastEvent && lastEvent.path === entry.path && lastEvent.type === entry.type) {
-            //   updateFileEvent(lastEvent, entry);
-            //   return;
-            // }
-
-            insertFileEvent(entry);
+            appendWatcherLog(entry);
             onEvent?.(entry);
-            scanPath(entry.path, entry.type).catch((err) => {
-              console.error("[SCAN ERROR]", err.message);
-            });
           } catch (err) {
             console.error("[WATCHER DB ERROR]", err.message);
           }
