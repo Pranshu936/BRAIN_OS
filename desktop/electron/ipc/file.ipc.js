@@ -5,7 +5,6 @@ import os from "os";
 import { scanFile, scanImage } from "../../lib/file_scanner/scanner.js";
 import { getAllNodes, getNodeDetails, getIndexedFilesCount } from "../../lib/file_scanner/file.js";
 
-// ── Ignore helpers (mirrors watcher.js logic) ──────────────────────────────
 const GENERATED_DIR_NAMES = new Set([
     "__pycache__", ".cache", ".electron", ".git", ".gradle", ".next",
     ".npm", ".parcel-cache", ".pnpm-store", ".pytest_cache", ".turbo",

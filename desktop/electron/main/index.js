@@ -9,7 +9,6 @@ import { registerAgentIPC } from "../ipc/agent.js";
 import { registerStartup } from "./startup.js";
 import { installHook } from "../../lib/terminal/installShellHook.js";
 import { ensureAgentRunning } from "../daemon/ensureAgent.js";
-import { replayMissedScans, startScanQueueWatcher } from "../../lib/file_scanner/logs.js";
 import { syncFileSystem } from "../../lib/file_scanner/fs_node.js";
 
 // app.setAsDefaultProtocolClient("BRAINOS")
@@ -33,13 +32,7 @@ app.whenReady().then(async () => {
         const agentStatus = await ensureAgentRunning();
         console.log("[BrainOS] agent status:", agentStatus);
 
-        // 4. Scan files that were created while the app was closed
-        await replayMissedScans();
-
-        // 5. Watch for new files created while the app is running
-        startScanQueueWatcher();
-
-        // 6. Sync all local files to the database
+        // 4. Sync all local files to the database
         await syncFileSystem();
 
         if (isBackgroundStartup) {
@@ -47,14 +40,14 @@ app.whenReady().then(async () => {
           return;
         }
 
-        // 7. Register all IPC handlers
+        // 5. Register all IPC handlers
         registerAuthIPC();
         registerSemanticIPC();
         registerFileIPC();
         registerAgentIPC();
         // startGoogleAuth();
 
-        // 8. Create main window
+        // 6. Create main window
         createWindow();
     } catch (err) {
         console.warn("[BrainOS] App ready failed:", err.message);

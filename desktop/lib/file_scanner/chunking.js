@@ -7,7 +7,6 @@
  *   3. Coverage guarantee     (top + middle + bottom of file always represented)
  *   4. Hard caps              (max 10 chunks, max 500 chars each)
  *
- * Zero LLM calls. Zero external dependencies.
  */
 
 import fs   from "fs";

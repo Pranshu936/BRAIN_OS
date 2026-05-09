@@ -16,13 +16,16 @@ function resolveBrainOsDir() {
 }
 
 export const BRAINOS_DIR = resolveBrainOsDir();
-export const EVENTS_LOG = path.join(BRAINOS_DIR, "Temp", "events.log");
-export const LAST_SEEN_FILE = path.join(BRAINOS_DIR, "Temp", "last_seen.json");
-export const SCAN_QUEUE_FILE = path.join(BRAINOS_DIR, "Temp", "scan_queue.json");
-export const PID_FILE = path.join(BRAINOS_DIR, "agent.pid");
-export const READY_FILE = path.join(BRAINOS_DIR, "agent.ready");
-export const LOG_FILE = path.join(BRAINOS_DIR, "agent.log");
+export const EVENTS_LOG = path.join(BRAINOS_DIR, "Logs", "events.log");
+export const LAST_SEEN_FILE = path.join(BRAINOS_DIR, "Logs", "last_seen.json");
+export const SCAN_QUEUE_FILE = path.join(BRAINOS_DIR, "Logs", "scan_queue.json");
+export const FILE_WATCHER_LOG = path.join(BRAINOS_DIR, "Logs", "file_watcher.log");
+export const PID_FILE = path.join(BRAINOS_DIR, "Logs", "agent.pid");
+export const READY_FILE = path.join(BRAINOS_DIR, "Logs", "agent.ready");
+export const LOG_FILE = path.join(BRAINOS_DIR, "Logs", "agent.log");
 export const DATABASE = path.join(BRAINOS_DIR, "Database", "brainos.db");
+export const MEMORY_SESSION = path.join(BRAINOS_DIR, "Memory");
+export const TRASH = path.join(BRAINOS_DIR, "Trash");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const exeExt = process.platform === "win32" ? ".exe" : "";
@@ -31,5 +34,7 @@ export const SUMMARY_SCRIPT = path.join(__dirname, "..", "services", "memory", "
 
 export function ensureBrainOsDir() {
     fs.mkdirSync(BRAINOS_DIR, { recursive: true });
+    fs.mkdirSync(MEMORY_SESSION, { recursive: true });
+    fs.mkdirSync(TRASH, { recursive: true });
 }
 
