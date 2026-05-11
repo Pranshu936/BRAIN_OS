@@ -58,4 +58,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
     enableAudit: () => ipcRenderer.invoke("enable-audit"),
     onFileEvent: (cb) => ipcRenderer.on("watch:event", (_, data) => cb(data)),
   },
+
+  sessions: {
+    getAll: () => ipcRenderer.invoke("session:get-all")
+  }
+
 });
