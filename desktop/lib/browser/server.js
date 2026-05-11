@@ -22,6 +22,7 @@ function buildBrowserSessionEvent(event) {
 
     return {
         ...event,
+        entryType: "browser",
         type: "BROWSER_CONTEXT",
         timestamp_ms,
         app: "browser",

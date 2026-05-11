@@ -9,7 +9,6 @@ import { registerAgentIPC } from "../ipc/agent.js";
 import { registerStartup } from "./startup.js";
 import { installHook } from "../../lib/terminal/installShellHook.js";
 import { ensureAgentRunning } from "../daemon/ensureAgent.js";
-import { replayMissedScans, startScanQueueWatcher } from "../../lib/file_scanner/logs.js";
 import { syncFileSystem } from "../../lib/file_scanner/fs_node.js";
 import { registerSessionIPC } from "../ipc/sessions.js";
 import { registerSpotlightShortcut } from "../shortcut/spotlight.shortcut.js";

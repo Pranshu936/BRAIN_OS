@@ -5,7 +5,7 @@ import {
 import os from "os";
 import fs from "fs";
 import path from "path";
-import { BRAINOS_DIR, INITIAL_FS_SYNC_FILE, SCAN_QUEUE_FILE } from "../paths.js";
+import { INITIAL_FS_SYNC_FILE } from "../paths.js";
 
 function normalizePath(inputPath) {
   const resolved = path.resolve(inputPath);
@@ -131,11 +131,7 @@ function isNoisyFile(filePath) {
   );
 }
 
-function shouldIgnoreEventPath(filePath, { home, ignoredDirs, ignoredExactPaths }) {
-  if (ignoredExactPaths.some((ignoredPath) => normalizePath(filePath) === normalizePath(ignoredPath))) {
-    return true;
-  }
-
+function shouldIgnoreEventPath(filePath, { home, ignoredDirs }) {
   if (ignoredDirs.some((dir) => isPathInside(filePath, dir))) {
     return true;
   }
@@ -171,9 +167,7 @@ export const syncFileSystem = async () => {
   }
 
   const home = os.homedir();
-  const ignoredExactPaths = [SCAN_QUEUE_FILE].filter(fs.existsSync);
   const ignoredDirs = [
-    BRAINOS_DIR,
     ...getProfileIgnoreDirs(home),
   ].filter(fs.existsSync);
 
@@ -189,7 +183,7 @@ export const syncFileSystem = async () => {
     const currentPath = stack.pop();
     if (!currentPath) continue;
 
-    if (shouldIgnoreEventPath(currentPath, { home, ignoredDirs, ignoredExactPaths })) {
+    if (shouldIgnoreEventPath(currentPath, { home, ignoredDirs })) {
       skipped += 1;
       continue;
     }
@@ -233,7 +227,7 @@ export const syncFileSystem = async () => {
 
     for (const entry of entries) {
       const childPath = path.join(currentPath, entry.name);
-      if (!shouldIgnoreEventPath(childPath, { home, ignoredDirs, ignoredExactPaths })) {
+      if (!shouldIgnoreEventPath(childPath, { home, ignoredDirs })) {
         stack.push(childPath);
       }
     }

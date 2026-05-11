@@ -45,7 +45,7 @@ export function insertFileEvent(event) {
         throw new Error("file event requires a valid timestamp_ms");
     }
 
-    const eventId = crypto.randomUUID();
+    const eventId = event.id || crypto.randomUUID();
 
     const stmt = db.prepare(`
         INSERT OR IGNORE INTO file_events (id, type, path, name, dir, timestamp_ms)
