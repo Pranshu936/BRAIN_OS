@@ -64,6 +64,12 @@ export const closeSession = (session) => {
     });
 }
 
+export const getAllSessions = () => {
+    const stmt = db.prepare(`SELECT * FROM sessions ORDER BY started_at DESC`);
+    return stmt.all();
+}
+
+
 // Ensure clean shutdown
 process.on("exit", () => db.close());
 process.on("SIGHUP", () => process.exit(128 + 1));

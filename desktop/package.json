@@ -10,13 +10,14 @@
     "agent:install": "npm --prefix ../daemon install",
     "agent:start": "npm --prefix ../daemon start",
     "build:agent:binary": "node scripts/build-agent-binary.mjs",
-    "electron:dev": "wait-on http://localhost:3000 && electron . --no-sandbox",
+    "electron:dev": "wait-on http://localhost:3000 && electron . --no-sandbox --ozone-platform=x11 --enable-features=UseOzonePlatform",
     "start": "concurrently -k -n NEXT,ELECTRON -c green,blue \"npm run dev\" \"npm run electron:dev\""
   },
   "dependencies": {
     "@parcel/watcher": "^2.5.6",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-slot": "^1.2.4",
+    "@tanstack/react-query": "^5.100.9",
     "better-sqlite3": "^12.9.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
