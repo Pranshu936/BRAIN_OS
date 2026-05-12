@@ -3,7 +3,16 @@ const STOPWORDS = new Set([
     "does", "for", "from", "give", "had", "has", "have", "how", "i", "in",
     "is", "it", "me", "my", "of", "on", "or", "please", "show", "that",
     "the", "this", "to", "was", "were", "what", "when", "where", "which",
-    "who", "with", "work", "worked", "working", "you",
+    "who", "with", "work", "worked", "working", "you", "about", "above",
+    "after", "again", "against", "all", "am", "any", "because", "been",
+    "before", "being", "below", "between", "both", "but", "could", "during",
+    "each", "few", "further", "here", "if", "into", "more", "most", "nor",
+    "now", "once", "only", "other", "ought", "our", "ours", "ourselves",
+    "out", "over", "own", "same", "she", "should", "so", "some", "such",
+    "than", "their", "theirs", "them", "themselves", "then", "there",
+    "these", "those", "through", "too", "under", "until", "up", "very",
+    "we", "while", "whom", "why", "would", "your", "yours", "yourself",
+    "yourselves"
 ]);
 
 const TIME_WORDS = new Set([
@@ -31,6 +40,9 @@ const TIME_PATTERNS = [
     /\b\d{1,2}(:\d{2})?\s*(am|pm)\b/i,
     /\b(at|around|before|after|since|until|between)\s+\d{1,2}/i,
     /\b\d+\s+(minute|minutes|hour|hours|day|days|week|weeks|month|months)\s+ago\b/i,
+    /\blast\s+\d+\s+(days|weeks|months)\b/i,
+    /\bpast\s+\d+\s+(days|weeks|months)\b/i,
+    /\bsince\s+(yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,
 ];
 
 export function understandQuery(query, knownEntities = {}) {
@@ -72,6 +84,32 @@ export function extractTimeRange(query, now = new Date()) {
 
     if (/\btoday\b/.test(lower)) {
         return { from_ms: today.getTime(), to_ms: now.getTime(), label: "today" };
+    }
+
+    // "last 5 days", "past 2 weeks"
+    const relativeMatch = lower.match(/\b(last|past)\s+(\d+)\s+(day|days|week|weeks|month|months)\b/);
+    if (relativeMatch) {
+        const count = parseInt(relativeMatch[2]);
+        const unit = relativeMatch[3];
+        const from = new Date(now);
+        if (unit.startsWith("day")) from.setDate(from.getDate() - count);
+        if (unit.startsWith("week")) from.setDate(from.getDate() - count * 7);
+        if (unit.startsWith("month")) from.setMonth(from.getMonth() - count);
+        return { from_ms: from.getTime(), to_ms: now.getTime(), label: relativeMatch[0] };
+    }
+
+    // "5 days ago"
+    const agoMatch = lower.match(/\b(\d+)\s+(day|days|week|weeks|month|months)\s+ago\b/);
+    if (agoMatch) {
+        const count = parseInt(agoMatch[1]);
+        const unit = agoMatch[2];
+        const target = new Date(now);
+        if (unit.startsWith("day")) target.setDate(target.getDate() - count);
+        if (unit.startsWith("week")) target.setDate(target.getDate() - count * 7);
+        if (unit.startsWith("month")) target.setMonth(target.getMonth() - count);
+        const from = startOfDay(target);
+        const to = endOfDay(target);
+        return { from_ms: from.getTime(), to_ms: to.getTime() - 1, label: agoMatch[0] };
     }
 
     if (/\b(this|my|the|past) week\b/.test(lower)) {
@@ -176,14 +214,17 @@ function classifyIntent(lower, signals) {
 }
 
 export function extractKeywords(query) {
-    return [...new Set(
-        query
-            .toLowerCase()
-            .replace(/[^\w.+#-]+/g, " ")
-            .split(/\s+/)
-            .map((token) => token.trim())
-            .filter((token) => token.length > 1)
-            .filter((token) => !STOPWORDS.has(token))
-            .filter((token) => !TIME_WORDS.has(token))
-    )].slice(0, 12);
+    const rawTokens = query
+        .toLowerCase()
+        .replace(/[^\w.+#\/-]+/g, " ") // Preserve more technical symbols
+        .split(/\s+/)
+        .map((token) => token.trim())
+        .filter((token) => token.length > 1);
+
+    const filtered = rawTokens
+        .filter((token) => !STOPWORDS.has(token))
+        .filter((token) => !TIME_WORDS.has(token))
+        .filter((token) => !/^\d+$/.test(token)); // Filter out pure numbers
+
+    return [...new Set(filtered)].slice(0, 15);
 }

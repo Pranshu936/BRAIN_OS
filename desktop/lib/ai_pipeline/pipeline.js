@@ -28,10 +28,12 @@ function openDb() {
     if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
     const db = new Database(DATABASE);
     db.pragma("journal_mode = WAL");
+    db.pragma("synchronous = NORMAL");
     try {
         sqliteVec.load(db);
+        db.vec_loaded = true;
     } catch (_) {
-        // Vector comparison is done in JS; loading sqlite-vec is useful but not required for reads.
+        db.vec_loaded = false;
     }
     return db;
 }
@@ -164,6 +166,11 @@ function ensureBaseTables(db) {
             embedding        BLOB,
             created_at       INTEGER DEFAULT (unixepoch('now') * 1000)
         );
+
+        CREATE TABLE IF NOT EXISTS pipeline_meta (
+            key   TEXT PRIMARY KEY,
+            value TEXT
+        );
     `);
 }
 
@@ -188,6 +195,14 @@ function ensureFtsTables(db) {
 }
 
 function refreshFtsTables(db) {
+    // Check if FTS is out of sync
+    const lastFtsSync = db.prepare("SELECT value FROM pipeline_meta WHERE key = 'last_fts_sync'").get()?.value;
+    const lastNodeUpdate = db.prepare("SELECT MAX(recorded_at) as max_at FROM fs_nodes").get()?.max_at;
+
+    if (lastFtsSync && lastNodeUpdate && Number(lastFtsSync) >= Number(lastNodeUpdate)) {
+        return; // Already in sync
+    }
+
     const tx = db.transaction(() => {
         db.prepare("DELETE FROM fs_nodes_fts").run();
         db.prepare("DELETE FROM fs_content_fts").run();
@@ -197,6 +212,7 @@ function refreshFtsTables(db) {
             SELECT n.id, n.path, n.name, COALESCE(n.extension, ''), COALESCE(m.summary, '')
             FROM fs_nodes n
             LEFT JOIN fs_metadata m ON m.node_id = n.id
+            WHERE n.is_deleted = 0
         `).run();
 
         db.prepare(`
@@ -204,7 +220,10 @@ function refreshFtsTables(db) {
             SELECT n.id, c.id, n.path, n.name, c.chunk_text
             FROM fs_chunks c
             JOIN fs_nodes n ON n.id = c.node_id
+            WHERE n.is_deleted = 0
         `).run();
+
+        db.prepare("INSERT OR REPLACE INTO pipeline_meta (key, value) VALUES ('last_fts_sync', ?)").run(String(Date.now()));
     });
     tx();
 }
@@ -316,6 +335,28 @@ async function semanticSearch(db, query) {
         return { name: "semantic", results: [] };
     }
 
+    const embeddingBlob = Buffer.from(new Float32Array(embedding).buffer);
+
+    // Try using sqlite-vec if available for faster search
+    if (db.vec_loaded) {
+        try {
+            const results = db.prepare(`
+                SELECT n.id AS node_id, n.path, n.name, n.parent_path, n.modified_ts,
+                       n.last_accessed_ts, n.is_deleted, n.deleted_ts, m.summary,
+                       1 - vec_distance_cosine(m.embedding, ?) AS score, 'semantic' AS source
+                FROM fs_metadata m
+                JOIN fs_nodes n ON n.id = m.node_id
+                WHERE m.embedding IS NOT NULL
+                ORDER BY score DESC
+                LIMIT 40
+            `).all(embeddingBlob);
+            
+            if (results.length > 0) return { name: "semantic", results };
+        } catch (e) {
+            // Fallback to JS if sqlite-vec query fails
+        }
+    }
+
     const metadataRows = db.prepare(`
         SELECT n.id AS node_id, n.path, n.name, n.parent_path, n.modified_ts,
                n.last_accessed_ts, n.is_deleted, n.deleted_ts, m.summary, m.embedding
@@ -329,13 +370,13 @@ async function semanticSearch(db, query) {
         .map((row) => ({ ...row, score: cosineSimilarity(embedding, blobToFloatArray(row.embedding)), source: "semantic" }))
         .filter((row) => Number.isFinite(row.score))
         .sort((a, b) => b.score - a.score)
-        .slice(0, 20);
+        .slice(0, 30);
 
-    if ((fileResults[0]?.score ?? 0) >= 0.45) {
+    if ((fileResults[0]?.score ?? 0) >= 0.5) {
         return { name: "semantic", results: fileResults };
     }
 
-    const ids = fileResults.slice(0, 25).map((row) => row.node_id);
+    const ids = fileResults.slice(0, 30).map((row) => row.node_id);
     if (ids.length === 0) return { name: "semantic", results: fileResults };
 
     const placeholders = ids.map((_, index) => `@id${index}`).join(",");
@@ -354,7 +395,7 @@ async function semanticSearch(db, query) {
         .map((row) => ({ ...row, score: cosineSimilarity(embedding, blobToFloatArray(row.embedding)), source: "semantic" }))
         .filter((row) => Number.isFinite(row.score))
         .sort((a, b) => b.score - a.score)
-        .slice(0, 20);
+        .slice(0, 25);
 
     return { name: "semantic", results: mergeByBestScore([...fileResults, ...chunkResults]) };
 }
