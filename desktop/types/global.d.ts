@@ -1,3 +1,4 @@
+
 export { }
 
 type User = {
@@ -26,6 +27,23 @@ type FileScanResult = {
   root?: string
   scanned?: number
   failed?: number
+}
+
+
+type session = {
+  dominant_app: string,
+  dominant_dir: string,
+  duration_ms: number,
+  embedding: string,
+  ended_at: string,
+  id: string,
+  importance: number,
+  prev_session_id: string,
+  session_type: string,
+  started_at: number,
+  status: string,
+  summary: string,
+  title: string,
 }
 
 declare global {
@@ -124,7 +142,7 @@ declare global {
       // =========================
       // Watcher / File System Events
       // =========================
-      watcher:{
+      watcher: {
         start: (folderPath: string) => Promise<{ success: boolean; error?: string }>
         stop: () => Promise<{ success: boolean; error?: string }>
         getStatus: () => Promise<{ success: boolean; error?: string }>
@@ -132,6 +150,13 @@ declare global {
         clearLogs: () => Promise<{ success: boolean; error?: string }>
         enableAudit: () => Promise<{ success: boolean; error?: string }>
         onFileEvent: (cb: (data: any) => void) => void
+      }
+
+      // =========================
+      // Session
+      // =========================
+      sessions: {
+        getAll: () => Promise<{ success: boolean, data: session[], error?: string }>
       }
 
     }

@@ -1,6 +1,7 @@
-"use client";
+'use client';
 
 import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
     FileText,
     Mic,
@@ -89,6 +90,30 @@ const timelineGroups: TimelineGroup[] = [
 ];
 
 export default function TimelinePage() {
+
+    const { data, isPending } = useQuery({
+        queryKey: ["sessions"],
+        queryFn: () => window.electronAPI.sessions.getAll(),
+        staleTime: 1000 * 60 * 5,
+        gcTime: 1000 * 60 * 10,
+    })
+
+    if (isPending) {
+        return (
+            <div className="flex-1 flex items-center justify-center bg-[#0a0c10]">
+                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-500"></div>
+            </div>
+        );
+    }
+
+    if (data?.success && data.error) {
+        return (
+            <div> Something went wrong while fetching sessions </div>
+        )
+    }
+
+    console.log("data from query", data?.data);
+
     return (
         <div className="flex-1 flex flex-col overflow-y-scroll bg-[#0a0c10] text-zinc-400 p-10 font-sans selection:bg-cyan-500/30">
             <div className="max-w-6xl mx-auto space-y-16 mb-20">
