@@ -39,13 +39,7 @@ app.whenReady().then(async () => {
     const agentStatus = await ensureAgentRunning();
     console.log("[BrainOS] agent status:", agentStatus);
 
-    // 4. Scan files that were created while the app was closed
-    await replayMissedScans();
-
-    // 5. Watch for new files created while the app is running
-    startScanQueueWatcher();
-
-    // 6. Sync all local files to the database
+    // 4. Sync all local files to the database
     await syncFileSystem();
 
     if (isBackgroundStartup) {
@@ -53,7 +47,7 @@ app.whenReady().then(async () => {
       return;
     }
 
-    // 7. Register all IPC handlers
+    // 5. Register all IPC handlers
     registerAuthIPC();
     registerSemanticIPC();
     registerFileIPC();
@@ -66,7 +60,7 @@ app.whenReady().then(async () => {
     // Pre-create the window so first trigger is instant
     createSpotlightWindow();
 
-    // 8. Create main window
+    // 6. Create main window
     createWindow();
   } catch (err) {
     console.warn("[BrainOS] App ready failed:", err.message);
