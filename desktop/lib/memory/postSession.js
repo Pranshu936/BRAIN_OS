@@ -1,72 +1,89 @@
 import Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
-import { DATABASE, SUMMARY_BINARY, SUMMARY_SCRIPT } from "../paths.js";
+import { DATABASE, TRASH } from "../paths.js";
 import path from "path";
 import fs from "fs";
-import { spawn } from "child_process";
+import { getFile, getLastHistory } from "../../services/file_system/file.js";
+import { summarizeSession } from "../../services/memory/summary.js";
 
-// Ensure the db directory exists.
 const dbDir = path.dirname(DATABASE);
 if (!fs.existsSync(dbDir)) {
     fs.mkdirSync(dbDir, { recursive: true });
 }
 
-// Initialize db connection
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
 sqliteVec.load(db);
 
-export async function postSession(session) {
+function readSession(sessionOrPath) {
+    if (typeof sessionOrPath !== "string") return { session: sessionOrPath, filePath: null };
+
+    const raw = fs.readFileSync(sessionOrPath, "utf8");
+    const payload = JSON.parse(raw);
+    return { session: payload.session ?? payload, filePath: sessionOrPath };
+}
+
+function markSessionFile(filePath, patch) {
+    if (!filePath || !fs.existsSync(filePath)) return;
+
+    const raw = fs.readFileSync(filePath, "utf8");
+    const payload = JSON.parse(raw);
+    fs.writeFileSync(filePath, JSON.stringify({ ...payload, ...patch }, null, 2), "utf8");
+}
+
+function trashSessionFile(filePath, sessionId) {
+    if (!filePath || !fs.existsSync(filePath)) return null;
+
+    fs.mkdirSync(TRASH, { recursive: true });
+    const trashPath = path.join(TRASH, `${sessionId || path.basename(filePath, ".json")}.json`);
+    fs.renameSync(filePath, trashPath);
+    return trashPath;
+}
+
+function processSession(events) {
+    // Placeholder for any synchronous processing needed before summarization
+    const processedEvents = [];
+    for(const event of events) {
+        if(event.entryType === "file") {
+            if(event.type === "CREATED") {
+                const metadata = getFile(event.id);
+                if(!metadata || !metadata.summary) continue;
+
+                event.fileSummary = metadata.summary;
+            }else if(event.type === "MODIFIED") {
+                const history = getLastHistory(event.id);
+                if(!history || !history.summary) continue;
+
+                const metadata = getFile(event.id);
+                if(!metadata || !metadata.summary) continue;
+
+                event.currentSummary = metadata.summary;
+                event.previousSummary = history.summary;
+            }
+        }
+        processedEvents.push(event);
+    }
+    return processedEvents;
+}
+
+export async function postSession(sessionOrPath) {
+    const { session, filePath } = readSession(sessionOrPath);
     const sessionId = session.id;
-    const events = session.events;
+    const events = processSession(session.events ?? []);
     const dominantApp = "BrainOS";
     const dominantDir = session.dominantDir;
 
-    const command = fs.existsSync(SUMMARY_BINARY) ? SUMMARY_BINARY : "python";
-    const args = fs.existsSync(SUMMARY_BINARY) ? [] : [SUMMARY_SCRIPT];
-    const summaryProcess = spawn(command, args, {
-        stdio: "pipe",
-        windowsHide: true
-    });
-    let stdout = "";
-    let stderr = "";
+    markSessionFile(filePath, { status: "processing", processingStartedAt: Date.now() });
 
-    summaryProcess.stdout.on("data", (chunk) => {
-        stdout += chunk.toString();
-    });
-
-    summaryProcess.stderr.on("data", (chunk) => {
-        stderr += chunk.toString();
-    });
-
-    summaryProcess.on("close", (code) => {
-        if (stderr) {
-            console.error("[Memory] Error in postSession:", stderr);
-        }
-
-        let message;
-        try {
-            message = JSON.parse(stdout);
-        } catch {
-            console.error("[Memory] Summary process returned invalid JSON:", stdout);
-            return;
-        }
-
-        if (code !== 0 || message.error) {
-            console.error("[Memory] Summary process failed:", message.error || `exit code ${code}`);
-            return;
-        }
-
-        const {title, sessionType, summary, importance, embedding} = message;
+    try {
+        const message = await summarizeSession(events);
+        const { title, sessionType, summary, importance, embedding } = message;
         const prevSessionId = session.prevSessionId;
-
-        // sqlite-vec accepts a Float32Array directly — no manual Buffer conversion needed.
         let embeddingVec = null;
         if (Array.isArray(embedding) && embedding.length > 0) {
             embeddingVec = new Float32Array(embedding);
         }
 
-        // Ensure importance is a plain number (SQLite REAL), defaulting to 0.5.
         const importanceValue = typeof importance === "number" ? importance : parseFloat(importance) || 0.5;
 
         const stmt = db.prepare(`
@@ -78,7 +95,8 @@ export async function postSession(session) {
                 summary = @summary,
                 embedding = @embedding,
                 importance = @importance,
-                prev_session_id = @prev_session_id
+                prev_session_id = @prev_session_id,
+                status = 'processed'
             WHERE id = @id
         `);
 
@@ -93,12 +111,12 @@ export async function postSession(session) {
             importance: importanceValue,
             prev_session_id: prevSessionId ?? null,
         });
-    });
 
-    summaryProcess.on("error", (error) => {
-        console.error("[Memory] Failed to start summary process:", error);
-    });
-
-    summaryProcess.stdin.write(JSON.stringify(events));
-    summaryProcess.stdin.end();
+        const trashPath = trashSessionFile(filePath, sessionId);
+        return { sessionId, trashPath };
+    } catch (error) {
+        markSessionFile(filePath, { status: "closed", processingError: error.message });
+        console.error("[Memory] Summary failed:", error);
+        throw error;
+    }
 }

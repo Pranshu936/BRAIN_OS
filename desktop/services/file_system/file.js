@@ -457,3 +457,33 @@ export const getChunks = (fileId) => {
     const select = db.prepare(`SELECT * FROM fs_chunks WHERE node_id = ? ORDER BY chunk_index ASC`);
     return select.all(fileId);
 }
+
+export const getAllNodes = () => {
+    const select = db.prepare(`
+        SELECT
+            n.id, n.path, n.name, n.extension, n.parent_path, n.size_bytes,
+            n.created_ts, n.modified_ts, n.index_status, n.chunk_count, n.failed_reason,
+            m.summary
+        FROM fs_nodes n
+        LEFT JOIN fs_metadata m ON n.id = m.node_id
+        WHERE n.is_deleted = 0
+    `);
+    return select.all();
+}
+
+export const getNodeDetails = (nodeId) => {
+    const node = db.prepare(`SELECT * FROM fs_nodes WHERE id = ?`).get(nodeId);
+    if (!node) return null;
+    const metadata = db.prepare(`SELECT summary, updated_at FROM fs_metadata WHERE node_id = ?`).get(nodeId);
+    const chunks = getChunks(nodeId);
+    return { ...node, metadata, chunks };
+}
+
+export const getIndexedFilesCount = () => {
+    const row = db.prepare(`
+        SELECT COUNT(*) as count
+        FROM fs_nodes
+        WHERE index_status = 'indexed' AND is_deleted = 0
+    `).get();
+    return row ? row.count : 0;
+}

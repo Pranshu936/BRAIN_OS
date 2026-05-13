@@ -225,9 +225,8 @@ export async function startGlobalWatcher({ onEvent, ...options } = {}) {
       { ignore: ignoredDirs },
     );
 
-    console.log(`[WATCHER] Started on ${process.platform} → ${home}`);
+    console.log(`[WATCHER] Started on ${process.platform} -> ${home}`);
     console.log(`[WATCHER] Ignoring ${ignoredDirs.length} top-level directories plus hidden/generated paths`);
-
   } catch (err) {
     subscription = null;
     console.error("[WATCHER] Failed to start:", err.message);

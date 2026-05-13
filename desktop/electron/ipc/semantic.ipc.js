@@ -1,5 +1,5 @@
 import { ipcMain } from "electron";
-import { backendRequest } from "../../lib/BackendRequest.ts";
+import { backendRequest } from "../../lib/BackendRequest.js";
 import { answerQuery } from "../../lib/ai_pipeline/pipeline.js";
 
 export function registerSemanticIPC() {

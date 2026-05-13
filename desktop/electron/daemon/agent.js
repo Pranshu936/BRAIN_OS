@@ -4,24 +4,24 @@ if (global.gc) {
   setInterval(() => global.gc(), 30_000);
 }
 
-import { startCommandWatcher } from "./lib/terminal/commandWatcher.js";
-import { replayMissedEvents } from "./lib/terminal/commandWatcher.js";
-import { getLastProcessedTimestamp } from "./lib/terminal/commandWatcher.js";
-import { startLogRotationService, stopLogRotationService } from "./lib/terminal/logRotation.js";
-import { getLastSeenTimestamp, saveLastSeenTimestamp } from "./lib/terminal/lastSeen.js";
-import { startGlobalWatcher, stopGlobalWatcher } from "./lib/file_event/watcher.js";
+import { startCommandWatcher } from "../../lib/terminal/commandWatcher.js";
+import { replayMissedEvents } from "../../lib/terminal/commandWatcher.js";
+import { getLastProcessedTimestamp } from "../../lib/terminal/commandWatcher.js";
+import { startLogRotationService, stopLogRotationService } from "../../lib/terminal/logRotation.js";
+import { getLastSeenTimestamp, saveLastSeenTimestamp } from "../../lib/terminal/lastSeen.js";
+import { startGlobalWatcher, stopGlobalWatcher } from "../../lib/file_event/watcher.js";
 import {
   replayMissedFileWatcherEvents,
   startFileWatcherLogWatcher,
   stopFileWatcherLogWatcher,
-} from "./services/file_system/scanner.js";
+} from "../../services/file_system/scanner.js";
 import fs from "fs";
 import path from "path";
-import { PID_FILE, READY_FILE } from "./lib/paths.js";
-import { SessionDetector } from "./lib/memory/sessionDetechtor.js";
-import { startBrowserServer } from "./lib/browser/server.js";
-import { recoverMemorySessions } from "./lib/memory/sessionRecovery.js";
-import { startRenderPing } from "./scripts/renderPing.js";
+import { PID_FILE, READY_FILE } from "../../lib/paths.js";
+import { SessionDetector } from "../../lib/memory/sessionDetechtor.js";
+import { startBrowserServer } from "../../lib/browser/server.js";
+import { recoverMemorySessions } from "../../lib/memory/sessionRecovery.js";
+import { startRenderPing } from "../../scripts/renderPing.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
 const state = {
@@ -31,6 +31,8 @@ const state = {
   isShuttingDown: false,
   sessionDetector: null,
   renderPing: null,
+  keepAliveInterval: null,
+  started: false,
 };
 
 // ── write PID so main app and OS startup can find this process ──
@@ -57,11 +59,15 @@ function markReady() {
 }
 
 // ── graceful shutdown — called on any termination signal ──
-async function shutdown(signal) {
+async function shutdown(signal, { exitProcess = false } = {}) {
   if (state.isShuttingDown) return;
   state.isShuttingDown = true;
 
   console.log(`[BrainOS Agent] shutting down (${signal})`);
+  if (state.keepAliveInterval) {
+    clearInterval(state.keepAliveInterval);
+    state.keepAliveInterval = null;
+  }
 
   await Promise.allSettled([
     state.browserServer?.stop(),
@@ -80,16 +86,25 @@ async function shutdown(signal) {
   ]);
 
   clearPid();
-  process.exit(0);
+  state.started = false;
+
+  if (exitProcess) {
+    process.exit(0);
+  }
 }
 
-async function startAgent() {
+export async function startAgent() {
+  if (state.started) {
+    return { status: "running", pid: process.pid };
+  }
+
+  state.isShuttingDown = false;
   writePid();
 
   // register shutdown handlers FIRST — before anything can fail
-  process.on("SIGINT",  () => shutdown("SIGINT"));
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
-  process.on("SIGHUP",  () => shutdown("SIGHUP"));
+  process.once("SIGINT",  () => shutdown("SIGINT", { exitProcess: true }));
+  process.once("SIGTERM", () => shutdown("SIGTERM", { exitProcess: true }));
+  process.once("SIGHUP",  () => shutdown("SIGHUP", { exitProcess: true }));
   // Windows
   process.on("message", (msg) => { if (msg === "shutdown") shutdown("IPC"); });
 
@@ -151,6 +166,7 @@ async function startAgent() {
 
     // signal to the OS and main app that we are fully ready
     markReady();
+    state.started = true;
     console.log(`[BrainOS Agent] ready (pid ${process.pid})`);
 
     // Keep Render backend awake
@@ -167,13 +183,17 @@ async function startAgent() {
     }, 2 * 60000);
 
     // keep process alive — nothing else does this
-    setInterval(() => {}, 1 << 30);
+    state.keepAliveInterval = setInterval(() => {}, 1 << 30);
+
+    return { status: "started", pid: process.pid };
 
   } catch (err) {
     console.error("[BrainOS Agent] startup failed:", err);
     clearPid();
-    process.exit(1);
+    throw err;
   }
 }
 
-startAgent();
+export async function stopAgent(reason = "app-quit") {
+  await shutdown(reason);
+}

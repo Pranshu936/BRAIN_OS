@@ -1,7 +1,7 @@
 import { ipcMain } from "electron";
 import Store from "electron-store";
 import keytar from "keytar";
-import { backendRequest } from "../../lib/BackendRequest.ts";
+import { backendRequest } from "../../lib/BackendRequest.js";
 import { startGoogleAuth } from "../Oauth/googleAuth.js"
 
 const store = new Store();

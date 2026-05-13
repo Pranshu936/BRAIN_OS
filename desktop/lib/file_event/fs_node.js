@@ -1,7 +1,7 @@
 import {
   findNodeByPath,
   insertNode,
-} from "./file.js";
+} from "../../services/file_system/file.js";
 import os from "os";
 import fs from "fs";
 import path from "path";

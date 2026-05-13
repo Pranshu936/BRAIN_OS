@@ -7,9 +7,6 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "agent:install": "npm --prefix ../daemon install",
-    "agent:start": "npm --prefix ../daemon start",
-    "build:agent:binary": "node scripts/build-agent-binary.mjs",
     "electron:dev": "wait-on http://localhost:3000 && electron . --no-sandbox --ozone-platform=x11 --enable-features=UseOzonePlatform",
     "start": "concurrently -k -n NEXT,ELECTRON -c green,blue \"npm run dev\" \"npm run electron:dev\""
   },

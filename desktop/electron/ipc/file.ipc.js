@@ -2,8 +2,8 @@ import { ipcMain, dialog, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import os from "os";
-import { scanFile, scanImage } from "../../lib/file_scanner/scanner.js";
-import { getAllNodes, getNodeDetails, getIndexedFilesCount } from "../../lib/file_scanner/file.js";
+import { scanFile, scanImage } from "../../services/file_system/scanner.js";
+import { getAllNodes, getNodeDetails, getIndexedFilesCount } from "../../services/file_system/file.js";
 
 const GENERATED_DIR_NAMES = new Set([
     "__pycache__", ".cache", ".electron", ".git", ".gradle", ".next",

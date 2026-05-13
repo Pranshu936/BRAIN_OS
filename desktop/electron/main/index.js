@@ -10,15 +10,17 @@ import { handleDeepLink } from "../Oauth/deepLinkHandler.js";
 import { registerAgentIPC } from "../ipc/agent.js";
 import { registerStartup } from "./startup.js";
 import { installHook } from "../../lib/terminal/installShellHook.js";
-import { ensureAgentRunning } from "../daemon/ensureAgent.js";
-import { syncFileSystem } from "../../lib/file_scanner/fs_node.js";
+import { syncFileSystem } from "../../lib/file_event/fs_node.js";
 import { registerSessionIPC } from "../ipc/sessions.js";
 import { registerSpotlightShortcut, unregisterShortcuts } from "../shortcut/spotlight.shortcut.js";
+import { startAgent, stopAgent } from "../daemon/agent.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let tray;
+let canQuit = false;
+let isStoppingAgent = false;
 
 // app.setAsDefaultProtocolClient("BRAINOS")
 
@@ -75,6 +77,13 @@ function registerAppIPC() {
   });
 }
 
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  ]);
+}
+
 app.whenReady().then(async () => {
   try {
     const isBackgroundStartup = process.argv.includes("--background-startup");
@@ -104,8 +113,13 @@ app.whenReady().then(async () => {
     registerStartup();
 
     // 3. One-time agent health check — launch or fix if broken
-    const agentStatus = await ensureAgentRunning();
-    console.log("[BrainOS] agent status:", agentStatus);
+    // No need to spawn a separate node process now; the agent runs inside Electron.
+    try {
+      const agentStatus = await startAgent();
+      console.log("[BrainOS] agent status:", agentStatus);
+    } catch (err) {
+      console.warn("[BrainOS] agent failed to start:", err.message);
+    }
 
     // startGoogleAuth();
 
@@ -128,7 +142,20 @@ app.on("window-all-closed", () => {
   // Keep the main process alive so global Spotlight remains available.
 });
 
-app.on("before-quit", () => {
+app.on("before-quit", (event) => {
+  if (canQuit || isStoppingAgent) return;
+
+  event.preventDefault();
+  isStoppingAgent = true;
   allowAppQuit();
   unregisterShortcuts();
+
+  withTimeout(stopAgent("app-quit"), 5000)
+    .catch((err) => {
+      console.warn("[BrainOS] agent stop failed:", err.message);
+    })
+    .finally(() => {
+      canQuit = true;
+      app.quit();
+    });
 });
