@@ -3,6 +3,10 @@ const { contextBridge, ipcRenderer } = require("electron");
 console.log("✅ preload loaded");
 
 contextBridge.exposeInMainWorld("electronAPI", {
+  app: {
+    showMainWindow: () => ipcRenderer.invoke("app:show-main-window"),
+  },
+
   auth: {
     login: (user) => ipcRenderer.invoke("user:login", user),
     register: (user) => ipcRenderer.invoke("user:register", user),

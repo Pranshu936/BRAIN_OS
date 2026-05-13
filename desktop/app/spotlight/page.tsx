@@ -11,12 +11,21 @@ export default function SpotlightPage() {
   }, []);
 
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") window.close();
+    const handleKey = async (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        window.close();
+        return;
+      }
+
+      if (e.key === "Enter" && !query.trim()) {
+        await window.electronAPI?.app?.showMainWindow();
+        window.close();
+        return;
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, []);
+  }, [query]);
 
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-transparent">

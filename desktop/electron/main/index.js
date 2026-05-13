@@ -1,6 +1,8 @@
 import "dotenv/config";
-import { app } from "electron";
-import { createWindow, createSpotlightWindow, toggleSpotlightWindow } from "./window.js";
+import { app, ipcMain, Menu, Tray, nativeImage } from "electron";
+import path from "path";
+import { fileURLToPath } from "url";
+import { createWindow, createSpotlightWindow, toggleSpotlightWindow, showMainWindow, allowAppQuit } from "./window.js";
 import { registerAuthIPC } from "../ipc/auth.ipc.js";
 import { registerSemanticIPC } from "../ipc/semantic.ipc.js";
 import { registerFileIPC } from "../ipc/file.ipc.js";
@@ -11,7 +13,12 @@ import { installHook } from "../../lib/terminal/installShellHook.js";
 import { ensureAgentRunning } from "../daemon/ensureAgent.js";
 import { syncFileSystem } from "../../lib/file_scanner/fs_node.js";
 import { registerSessionIPC } from "../ipc/sessions.js";
-import { registerSpotlightShortcut } from "../shortcut/spotlight.shortcut.js";
+import { registerSpotlightShortcut, unregisterShortcuts } from "../shortcut/spotlight.shortcut.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let tray;
 
 // app.setAsDefaultProtocolClient("BRAINOS")
 
@@ -25,13 +32,74 @@ app.on("open-url", (event, url) => {
   handleDeepLink(url);
 });
 
+function quitApp() {
+  allowAppQuit();
+  app.quit();
+}
+
+function createTray() {
+  if (tray) return tray;
+
+  const iconPath = path.join(__dirname, "../../public/window.svg");
+  const icon = nativeImage.createFromPath(iconPath);
+  const fallbackIcon = nativeImage.createFromDataURL(
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIklEQVR4nGNgGAWjYBSMglEwCkbBKBgFo2AUjIIRMAoGAAQQAAH4aey7AAAAAElFTkSuQmCC"
+  );
+  tray = new Tray(icon.isEmpty() ? fallbackIcon : icon);
+
+  tray.setToolTip("Brain OS");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {
+      label: "Open Brain OS",
+      click: () => showMainWindow(),
+    },
+    {
+      label: "Toggle Spotlight",
+      click: () => toggleSpotlightWindow(),
+    },
+    { type: "separator" },
+    {
+      label: "Quit Brain OS",
+      click: () => quitApp(),
+    },
+  ]));
+  tray.on("click", () => showMainWindow());
+
+  return tray;
+}
+
+function registerAppIPC() {
+  ipcMain.handle("app:show-main-window", () => {
+    showMainWindow();
+    return { success: true };
+  });
+}
+
 app.whenReady().then(async () => {
   try {
     const isBackgroundStartup = process.argv.includes("--background-startup");
 
+    // Register IPC before any window can receive user input.
+    registerAppIPC();
+    registerAuthIPC();
+    registerSemanticIPC();
+    registerFileIPC();
+    registerAgentIPC();
+    registerSessionIPC();
+
     // 1. Install terminal hook
     await installHook();
 
+    // 4. Sync all local files to the database
+    await syncFileSystem();
+
+    // Spotlight window — global shortcut toggle
+    registerSpotlightShortcut(toggleSpotlightWindow);
+    // Pre-create the window so first trigger is instant
+    createSpotlightWindow();
+    
+    createTray();
+    
     // 2. Register startup with OS (idempotent — safe every run)
     registerStartup();
 
@@ -39,40 +107,28 @@ app.whenReady().then(async () => {
     const agentStatus = await ensureAgentRunning();
     console.log("[BrainOS] agent status:", agentStatus);
 
-    // 4. Sync all local files to the database
-    await syncFileSystem();
-
-    if (isBackgroundStartup) {
-      app.quit();
-      return;
-    }
-
-    // 5. Register all IPC handlers
-    registerAuthIPC();
-    registerSemanticIPC();
-    registerFileIPC();
-    registerAgentIPC();
-    registerSessionIPC();
     // startGoogleAuth();
 
-    // Spotlight window — global shortcut toggle
-    registerSpotlightShortcut(toggleSpotlightWindow);
-    // Pre-create the window so first trigger is instant
-    createSpotlightWindow();
 
     // 6. Create main window
-    createWindow();
+    if (!isBackgroundStartup) {
+      createWindow();
+    }
   } catch (err) {
     console.warn("[BrainOS] App ready failed:", err.message);
   }
 });
 
-// On macOS, clicking the dock icon re-creates the window if closed
-app.on("activate", async () => {
-  const { BrowserWindow } = await import("electron");
-  if (BrowserWindow.getAllWindows().length === 0) createWindow();
+// On macOS, clicking the dock icon re-creates or shows the main window.
+app.on("activate", () => {
+  showMainWindow();
 });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-}); 
+  // Keep the main process alive so global Spotlight remains available.
+});
+
+app.on("before-quit", () => {
+  allowAppQuit();
+  unregisterShortcuts();
+});

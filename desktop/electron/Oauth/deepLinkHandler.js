@@ -1,4 +1,4 @@
-import { createWindow } from "../main/window.js";
+import { showMainWindow } from "../main/window.js";
 
 export async function handleDeepLink(url) {
 
@@ -18,6 +18,6 @@ export async function handleDeepLink(url) {
 
     const res = await response.json();
 
-    createWindow();
+    const mainWindow = showMainWindow();
     mainWindow.webContents.send("auth:google-success", res);
 }

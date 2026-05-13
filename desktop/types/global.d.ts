@@ -49,6 +49,9 @@ type session = {
 declare global {
   interface Window {
     electronAPI: {
+      app: {
+        showMainWindow: () => Promise<{ success: boolean; error?: string }>
+      }
 
       // =========================
       // AUTH

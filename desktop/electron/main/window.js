@@ -1,15 +1,22 @@
-import { BrowserWindow, screen } from "electron";
+import { BrowserWindow, screen, app } from "electron";
 import path from "path";
 import { fileURLToPath } from "url";
-import { app } from "electron";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let mainWindow;
+let isQuitting = false;
 const preloadPath = path.join(__dirname, "../preload/preload.cjs");
 
 export const createWindow = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+        return mainWindow;
+    }
+
     console.log("PRELOAD PATH:", preloadPath);
 
     mainWindow = new BrowserWindow({
@@ -24,8 +31,32 @@ export const createWindow = () => {
 
     mainWindow.loadURL("http://localhost:3000");
 
+    mainWindow.on("close", (event) => {
+        if (isQuitting) return;
+
+        event.preventDefault();
+        mainWindow.hide();
+    });
+
+    mainWindow.on("closed", () => {
+        mainWindow = null;
+    });
+
     // mainWindow.webContents.openDevTools();
+    return mainWindow;
 };
+
+export function showMainWindow() {
+    return createWindow();
+}
+
+export function getMainWindow() {
+    return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+}
+
+export function allowAppQuit() {
+    isQuitting = true;
+}
 
 let spotlightWindow;
 
@@ -70,6 +101,19 @@ export function createSpotlightWindow() {
 
     spotlightWindow.loadURL("http://localhost:3000/spotlight");
 
+    spotlightWindow.on("blur", () => {
+        if (!spotlightWindow?.isDestroyed()) {
+            spotlightWindow.hide();
+        }
+    });
+
+    spotlightWindow.on("close", (event) => {
+        if (isQuitting) return;
+
+        event.preventDefault();
+        spotlightWindow.hide();
+    });
+
     spotlightWindow.on("closed", () => {
         spotlightWindow = null;
     });
@@ -106,10 +150,6 @@ export function toggleSpotlightWindow() {
     win.moveTop();
 
     win.focus();
-
-    win.on("blur", () => {
-        win.hide();
-    });
 
     win.webContents.focus();
 }
