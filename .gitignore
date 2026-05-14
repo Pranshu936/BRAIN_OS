@@ -20,6 +20,8 @@ out/
 # production
 /.build/
 /desktop/.build/
+build/
+dist/
 
 # misc
 .DS_Store

@@ -1,21 +1,16 @@
 import { decideSessionType, detectSessionTypeCounts } from "./session_type.js";
+import { backendRequest } from "../../lib/BackendRequest.js";
 
-const SESSION_SUMMARY_URL = "https://brain-os-t76v.onrender.com/api/v1/session/summary";
 const REQUEST_TIMEOUT_MS = 30_000;
 
 async function backendCall(session) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Summary backend request timed out")), REQUEST_TIMEOUT_MS)
+    );
 
     try {
-        const response = await fetch(SESSION_SUMMARY_URL, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ session }),
-            signal: controller.signal,
-        });
+        const fetchPromise = backendRequest("/session/summary", "POST", { session });
+        const response = await Promise.race([fetchPromise, timeoutPromise]);
 
         const bodyText = await response.text();
         let body = {};
@@ -34,12 +29,7 @@ async function backendCall(session) {
 
         return body;
     } catch (error) {
-        if (error?.name === "AbortError") {
-            throw new Error("Summary backend request timed out");
-        }
         throw error;
-    } finally {
-        clearTimeout(timeout);
     }
 }
 
