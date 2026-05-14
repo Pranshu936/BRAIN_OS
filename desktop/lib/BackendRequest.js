@@ -1,7 +1,5 @@
-const SERVICE = "BRAIN_OS";
-
 export async function backendRequest(endpoint, method, data) {
-    return fetch(`https://brain-os-t76v.onrender.com/api/v1${endpoint}`, {
+    return fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/v1${endpoint}`, {
         method,
         headers: {
             "Content-Type": "application/json"
@@ -11,7 +9,7 @@ export async function backendRequest(endpoint, method, data) {
 }
 
 export async function backendFormRequest(endpoint, method, formData) {
-    return fetch(`https://brain-os-t76v.onrender.com/api/v1${endpoint}`, {
+    return fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/v1${endpoint}`, {
         method,
         body: formData
     });

@@ -4,9 +4,8 @@ import url from "url";
 
 export function startGoogleAuth() {
 
-    // todo make the google port working 
-    const PORT = 4850;
-    const redirectUri = `http://localhost:${PORT}/callback`;
+    // todo make the google port working
+    const redirectUri = process.env.GOOGLE_REDIRECT_URI ;
 
     const authUrl =
         "https://accounts.google.com/o/oauth2/v2/auth" +
@@ -37,7 +36,7 @@ export function startGoogleAuth() {
 
     });
 
-    server.listen(PORT, () => {
+    server.listen(process.env.GOOGLE_PORT, () => {
         shell.openExternal(authUrl);
     });
 }
