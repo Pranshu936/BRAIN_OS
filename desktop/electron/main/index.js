@@ -1,22 +1,59 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import { app, ipcMain, Menu, Tray, nativeImage } from "electron";
 import path from "path";
 import { fileURLToPath } from "url";
-import { createWindow, createSpotlightWindow, toggleSpotlightWindow, showMainWindow, allowAppQuit } from "./window.js";
+import {
+  createWindow,
+  createSpotlightWindow,
+  toggleSpotlightWindow,
+  showMainWindow,
+  allowAppQuit,
+} from "./window.js";
 import { registerAuthIPC } from "../ipc/auth.ipc.js";
 import { registerSemanticIPC } from "../ipc/semantic.ipc.js";
 import { registerFileIPC } from "../ipc/file.ipc.js";
 import { handleDeepLink } from "../Oauth/deepLinkHandler.js";
 import { registerAgentIPC } from "../ipc/agent.js";
+import { registerSpotlightIPC } from "../ipc/spotlight.ipc.js";
 import { registerStartup } from "./startup.js";
 import { installHook } from "../../lib/terminal/installShellHook.js";
 import { syncFileSystem } from "../../lib/file_event/fs_node.js";
 import { registerSessionIPC } from "../ipc/sessions.js";
-import { registerSpotlightShortcut, unregisterShortcuts } from "../shortcut/spotlight.shortcut.js";
+import {
+  registerSpotlightShortcut,
+  unregisterShortcuts,
+} from "../shortcut/spotlight.shortcut.js";
 import { startAgent, stopAgent } from "../daemon/agent.js";
+
+// Spotlight
+import { getInstalledApps } from "../../services/spotlight/app-indexer.js";
+import { setApps } from "../../lib/spotlight/app.cache.js";
+import { initializeSearch } from "../../lib/spotlight/fuse.js";
+import { resolveLinuxIcon } from "../../lib/spotlight/spotlight-icon-resolver.js";
+import { registerIconProtocol } from "../protocols/icon.protocol.js";
+import { generateAliases } from "../../lib/spotlight/spotlight-alias.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Explicitly load .env from the packaged resources directory
+dotenv.config({ path: path.join(__dirname, "../../.env") });
+
+// Ignore EPIPE errors on stdout/stderr in packaged apps on Windows
+process.on("uncaughtException", (err) => {
+  if (err.code === "EPIPE") return;
+  console.error("Uncaught Exception:", err);
+});
+
+// ── Prevent multiple instances from running simultaneously ──
+// Without this, every re-launch (OS startup, crash, tray click, startup
+// registration) would spawn a new Electron process — leading to 80+
+// concurrent BrainOS processes accumulating in Task Manager.
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  // Another instance is already running — quit immediately.
+  app.quit();
+}
 
 let tray;
 let canQuit = false;
@@ -24,14 +61,16 @@ let isStoppingAgent = false;
 
 // app.setAsDefaultProtocolClient("BRAINOS")
 
-app.commandLine.appendSwitch(
-  "enable-features",
-  "GlobalShortcutsPortal"
-);
+app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
 
 app.on("open-url", (event, url) => {
   event.preventDefault();
   handleDeepLink(url);
+});
+
+// When a second launch attempt arrives, bring the existing window to focus.
+app.on("second-instance", () => {
+  showMainWindow();
 });
 
 function quitApp() {
@@ -45,26 +84,28 @@ function createTray() {
   const iconPath = path.join(__dirname, "../../public/window.svg");
   const icon = nativeImage.createFromPath(iconPath);
   const fallbackIcon = nativeImage.createFromDataURL(
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIklEQVR4nGNgGAWjYBSMglEwCkbBKBgFo2AUjIIRMAoGAAQQAAH4aey7AAAAAElFTkSuQmCC"
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIklEQVR4nGNgGAWjYBSMglEwCkbBKBgFo2AUjIIRMAoGAAQQAAH4aey7AAAAAElFTkSuQmCC",
   );
   tray = new Tray(icon.isEmpty() ? fallbackIcon : icon);
 
   tray.setToolTip("Brain OS");
-  tray.setContextMenu(Menu.buildFromTemplate([
-    {
-      label: "Open Brain OS",
-      click: () => showMainWindow(),
-    },
-    {
-      label: "Toggle Spotlight",
-      click: () => toggleSpotlightWindow(),
-    },
-    { type: "separator" },
-    {
-      label: "Quit Brain OS",
-      click: () => quitApp(),
-    },
-  ]));
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "Open Brain OS",
+        click: () => showMainWindow(),
+      },
+      {
+        label: "Toggle Spotlight",
+        click: () => toggleSpotlightWindow(),
+      },
+      { type: "separator" },
+      {
+        label: "Quit Brain OS",
+        click: () => quitApp(),
+      },
+    ]),
+  );
   tray.on("click", () => showMainWindow());
 
   return tray;
@@ -89,12 +130,14 @@ app.whenReady().then(async () => {
     const isBackgroundStartup = process.argv.includes("--background-startup");
 
     // Register IPC before any window can receive user input.
+    registerIconProtocol();
     registerAppIPC();
     registerAuthIPC();
     registerSemanticIPC();
     registerFileIPC();
     registerAgentIPC();
     registerSessionIPC();
+    registerSpotlightIPC();
 
     // 1. Install terminal hook
     await installHook();
@@ -102,13 +145,8 @@ app.whenReady().then(async () => {
     // 4. Sync all local files to the database
     await syncFileSystem();
 
-    // Spotlight window — global shortcut toggle
-    registerSpotlightShortcut(toggleSpotlightWindow);
-    // Pre-create the window so first trigger is instant
-    createSpotlightWindow();
-    
     createTray();
-    
+
     // 2. Register startup with OS (idempotent — safe every run)
     registerStartup();
 
@@ -123,6 +161,35 @@ app.whenReady().then(async () => {
 
     // startGoogleAuth();
 
+    if (app.isPackaged) {
+      const port = await startNextServer();
+
+      const startTime = Date.now();
+      while (Date.now() - startTime < 30000) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${port}`);
+          if (res.ok) break;
+        } catch (err) {
+          // ignore and retry
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+
+    // Spotlight window — global shortcut toggle
+    registerSpotlightShortcut(toggleSpotlightWindow);
+    // Pre-create the window so first trigger is instant
+    createSpotlightWindow();
+
+    const apps = (await getInstalledApps()).map((app) => ({
+      ...app,
+      icon: resolveLinuxIcon(app.icon),
+      aliases: generateAliases(app.name),
+    }));
+
+    initializeSearch(apps);
+
+    setApps(apps);
 
     // 6. Create main window
     if (!isBackgroundStartup) {
@@ -155,6 +222,7 @@ app.on("before-quit", (event) => {
       console.warn("[BrainOS] agent stop failed:", err.message);
     })
     .finally(() => {
+      stopNextServer();
       canQuit = true;
       app.quit();
     });

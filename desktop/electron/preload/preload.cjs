@@ -65,6 +65,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   sessions: {
     getAll: () => ipcRenderer.invoke("session:get-all")
+  },
+
+  spotlight: {
+    searchApps: (query) => ipcRenderer.invoke("spotlight:search-apps", query),
+    executeApp: (app) => ipcRenderer.invoke("spotlight:execute-app", app),
   }
 
 });

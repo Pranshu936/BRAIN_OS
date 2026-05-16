@@ -46,6 +46,16 @@ type session = {
   title: string,
 }
 
+export type AppSearchResponse = {
+  id: string;
+  name: string;
+  icon: string;
+  exec: string;
+  category: string | null;
+  lastUsed: string | null;
+  useCount: number;
+};
+
 declare global {
   interface Window {
     electronAPI: {
@@ -160,6 +170,14 @@ declare global {
       // =========================
       sessions: {
         getAll: () => Promise<{ success: boolean, data: session[], error?: string }>
+      }
+
+      // =========================
+      // spotlight
+      // =========================
+      spotlight: {
+        searchApps: (query: string) => Promise<AppSearchResponse[]>
+        executeApp: (app: any) => Promise<{ success: boolean; error?: string }>
       }
 
     }
