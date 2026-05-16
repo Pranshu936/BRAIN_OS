@@ -99,6 +99,7 @@ export function createSpotlightWindow() {
 
         webPreferences: {
             contextIsolation: true,
+            sandbox: false,
             nodeIntegration: false,
             preload: preloadPath,
             spellcheck: false,
