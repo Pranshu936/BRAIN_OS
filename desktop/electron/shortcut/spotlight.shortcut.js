@@ -1,18 +1,22 @@
 import { globalShortcut } from "electron";
 
+const SHORTCUT_PRIMARY = "Ctrl+Shift+Space"
+
 export function registerSpotlightShortcut(toggle) {
     // Unregister first to avoid conflicts on re-register
-    globalShortcut.unregister("CommandOrControl+Shift+Space");
+    if (globalShortcut.isRegistered(SHORTCUT_PRIMARY)) {
+        globalShortcut.unregister(SHORTCUT_PRIMARY);
+    }
 
-    const ret = globalShortcut.register("CommandOrControl+Shift+Space", () => {
+    const ret = globalShortcut.register(SHORTCUT_PRIMARY, () => {
         console.log("[Spotlight] Shortcut triggered");
         toggle();
     });
 
     if (!ret) {
-        console.error("[Spotlight] Shortcut registration FAILED — 'CommandOrControl+Shift+Space' may be taken by the OS");
+        console.error("[Spotlight] Shortcut registration FAILED — '" + SHORTCUT_PRIMARY + "' may be taken by the OS");
     } else {
-        console.log("[Spotlight] Shortcut registered: CommandOrControl+Shift+Space");
+        console.log("[Spotlight] Shortcut registered: " + SHORTCUT_PRIMARY);
     }
 }
 

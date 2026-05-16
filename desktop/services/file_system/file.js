@@ -137,6 +137,17 @@ CREATE INDEX IF NOT EXISTS idx_fs_history_session ON fs_node_history(session_uui
 
 `);
 
+// ── Schema migrations ────────────────────────────────────────────────────────
+// ALTER TABLE only runs when the column is missing (safe for existing DBs).
+{
+    const columns = db.pragma("table_info(fs_nodes)").map((c) => c.name);
+    if (!columns.includes("failed_reason")) {
+        db.exec("ALTER TABLE fs_nodes ADD COLUMN failed_reason TEXT;");
+        console.log("[DB] Migration: added 'failed_reason' column to fs_nodes");
+    }
+}
+// ─────────────────────────────────────────────────────────────────────────────
+
 function buildNodeId(filePath) {
     return crypto.createHash("sha1").update(filePath).digest("hex");
 }

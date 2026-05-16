@@ -64,7 +64,10 @@ let isStoppingAgent = false;
 
 // app.setAsDefaultProtocolClient("BRAINOS")
 
-app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
+// NOTE: Do NOT enable GlobalShortcutsPortal on Wayland — it routes shortcut
+// registration through the XDG portal which silently fails in most GNOME setups,
+// causing every globalShortcut.register() call to return false.
+// Electron's XWayland fallback handles global shortcuts reliably instead.
 
 app.on("open-url", (event, url) => {
   event.preventDefault();
@@ -127,6 +130,8 @@ function withTimeout(promise, ms) {
     new Promise((resolve) => setTimeout(resolve, ms)),
   ]);
 }
+
+app.commandLine.appendSwitch("ozone-platform", "x11");
 
 app.whenReady().then(async () => {
   try {
@@ -210,8 +215,9 @@ app.on("activate", () => {
   showMainWindow();
 });
 
-app.on("window-all-closed", () => {
+app.on("window-all-closed", (e) => {
   // Keep the main process alive so global Spotlight remains available.
+  e.preventDefault();
 });
 
 app.on("before-quit", (event) => {
