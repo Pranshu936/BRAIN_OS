@@ -15,7 +15,7 @@ async function getWindowsDocumentsPath() {
         const { execSync } = await import("child_process");
         const result = execSync(
             `powershell -NoProfile -Command "[Environment]::GetFolderPath('MyDocuments')"`,
-            { encoding: "utf8", timeout: 5000 }
+            { encoding: "utf8", timeout: 5000, windowsHide: true }
         ).trim();
         if (result && fs.existsSync(path.dirname(result))) return result;
     } catch {

@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
-import * as sqliteVec from "sqlite-vec";
 import { DATABASE } from "../paths.js";
+import { loadSQLiteVec } from "../sqlite/loadSQLiteVec.js";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
@@ -14,7 +14,7 @@ if (!fs.existsSync(dbDir)) {
 // Initialize db connection
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
-sqliteVec.load(db);
+loadSQLiteVec(db);
 
 db.exec(`
     CREATE TABLE IF NOT EXISTS sessions (

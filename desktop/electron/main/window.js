@@ -1,6 +1,7 @@
 import { BrowserWindow, screen, app } from "electron";
 import path from "path";
 import { fileURLToPath } from "url";
+import { runtimePort } from "../runtime.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -8,6 +9,16 @@ const __dirname = path.dirname(__filename);
 let mainWindow;
 let isQuitting = false;
 const preloadPath = path.join(__dirname, "../preload/preload.cjs");
+
+function getAppURL() {
+    const isDev = !app.isPackaged;
+
+    if (isDev) {
+        return "http://localhost:3000";
+    }
+
+    return `http://127.0.0.1:${runtimePort}`;
+}
 
 export const createWindow = () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -29,7 +40,7 @@ export const createWindow = () => {
         },
     });
 
-    mainWindow.loadURL("http://localhost:3000");
+    mainWindow.loadURL(getAppURL());
 
     mainWindow.on("close", (event) => {
         if (isQuitting) return;
@@ -100,7 +111,7 @@ export function createSpotlightWindow() {
 
     spotlightWindow.setVisibleOnAllWorkspaces(true);
 
-    spotlightWindow.loadURL("http://localhost:3000/spotlight");
+    spotlightWindow.loadURL(`${getAppURL()}/spotlight`);
 
     spotlightWindow.on("blur", () => {
         if (!spotlightWindow?.isDestroyed()) {

@@ -21,8 +21,13 @@ function ensureEventsLogFile() {
         }
     } catch {}
     if (!fs.existsSync(EVENTS_LOG)) {
-        fs.mkdirSync(path.dirname(EVENTS_LOG), { recursive: true });
-        fs.writeFileSync(EVENTS_LOG, "", "utf8");
+        try {
+            fs.mkdirSync(path.dirname(EVENTS_LOG), { recursive: true });
+            fs.writeFileSync(EVENTS_LOG, "", "utf8");
+        } catch (err) {
+            // File may be locked by a PowerShell Add-Content call — non-fatal.
+            console.warn("[BrainOS] Could not create events.log (may be locked):", err.message);
+        }
     }
 }
 
@@ -216,8 +221,13 @@ export function rotateLog() {
 
     const ts = new Date().toISOString().replace(/[:.]/g, "-");
     const archive = path.join(path.dirname(EVENTS_LOG), `events-${ts}.log`);
-    fs.renameSync(EVENTS_LOG, archive);
-    fs.writeFileSync(EVENTS_LOG, "", "utf8");
+    try {
+        fs.renameSync(EVENTS_LOG, archive);
+        fs.writeFileSync(EVENTS_LOG, "", "utf8");
+    } catch (err) {
+        console.warn("[BrainOS] Log rotation failed (file may be locked):", err.message);
+        return;
+    }
     _cursor = 0;
 
     console.log(`[BrainOS] Log rotated to ${archive}`);

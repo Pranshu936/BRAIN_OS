@@ -24,6 +24,8 @@ import {
   unregisterShortcuts,
 } from "../shortcut/spotlight.shortcut.js";
 import { startAgent, stopAgent } from "../daemon/agent.js";
+import { startNextServer, stopNextServer } from "./start-production.js";
+import { runtimePort } from "../runtime.js";
 
 // Spotlight
 import { getInstalledApps } from "../../services/spotlight/app-indexer.js";
@@ -38,6 +40,7 @@ const __dirname = path.dirname(__filename);
 
 // Explicitly load .env from the packaged resources directory
 dotenv.config({ path: path.join(__dirname, "../../.env") });
+
 
 // Ignore EPIPE errors on stdout/stderr in packaged apps on Windows
 process.on("uncaughtException", (err) => {
@@ -144,6 +147,8 @@ app.whenReady().then(async () => {
 
     // 4. Sync all local files to the database
     await syncFileSystem();
+
+
 
     createTray();
 

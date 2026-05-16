@@ -1,10 +1,10 @@
 import Database from "better-sqlite3";
-import * as sqliteVec from "sqlite-vec";
 import { DATABASE, TRASH } from "../paths.js";
 import path from "path";
 import fs from "fs";
 import { getFile, getLastHistory } from "../../services/file_system/file.js";
 import { summarizeSession } from "../../services/memory/summary.js";
+import { loadSQLiteVec } from "../sqlite/loadSQLiteVec.js";
 
 const dbDir = path.dirname(DATABASE);
 if (!fs.existsSync(dbDir)) {
@@ -13,8 +13,7 @@ if (!fs.existsSync(dbDir)) {
 
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
-sqliteVec.load(db);
-
+loadSQLiteVec(db);
 function readSession(sessionOrPath) {
     if (typeof sessionOrPath !== "string") return { session: sessionOrPath, filePath: null };
 
