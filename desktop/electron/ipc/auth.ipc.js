@@ -29,7 +29,7 @@ export function registerAuthIPC() {
     //ME
     ipcMain.handle("auth:me", async () => {
         try {
-            const response = await backendRequest("/api/v1/users/me", "GET");
+            const response = await backendRequest("/users/me", "GET");
             const res = await response.json();
 
             if (!response.ok) {
@@ -53,7 +53,7 @@ export function registerAuthIPC() {
 
     //REGISTER
     ipcMain.handle("user:register", async (_, user) => {
-        const response = await backendRequest("/api/v1/auth/register", "POST", user);
+        const response = await backendRequest("/auth/register", "POST", user);
         const res = await response.json();
 
         if (!response.ok) {
@@ -65,7 +65,7 @@ export function registerAuthIPC() {
 
     //LOGIN
     ipcMain.handle("user:login", async (_, user) => {
-        const response = await backendRequest("/api/v1/auth/login", "POST", user);
+        const response = await backendRequest("/auth/login", "POST", user);
         const res = await response.json();
 
         if (!response.ok) {

@@ -1,4 +1,4 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import { app, ipcMain, Menu, Tray, nativeImage } from "electron";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -14,9 +14,31 @@ import { syncFileSystem } from "../../lib/file_event/fs_node.js";
 import { registerSessionIPC } from "../ipc/sessions.js";
 import { registerSpotlightShortcut, unregisterShortcuts } from "../shortcut/spotlight.shortcut.js";
 import { startAgent, stopAgent } from "../daemon/agent.js";
+import { startNextServer, stopNextServer } from "./start-production.js";
+import { runtimePort } from "../runtime.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Explicitly load .env from the packaged resources directory
+dotenv.config({ path: path.join(__dirname, "../../.env") });
+
+
+// Ignore EPIPE errors on stdout/stderr in packaged apps on Windows
+process.on("uncaughtException", (err) => {
+  if (err.code === "EPIPE") return;
+  console.error("Uncaught Exception:", err);
+});
+
+// ── Prevent multiple instances from running simultaneously ──
+// Without this, every re-launch (OS startup, crash, tray click, startup
+// registration) would spawn a new Electron process — leading to 80+
+// concurrent BrainOS processes accumulating in Task Manager.
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  // Another instance is already running — quit immediately.
+  app.quit();
+}
 
 let tray;
 let canQuit = false;
@@ -32,6 +54,11 @@ app.commandLine.appendSwitch(
 app.on("open-url", (event, url) => {
   event.preventDefault();
   handleDeepLink(url);
+});
+
+// When a second launch attempt arrives, bring the existing window to focus.
+app.on("second-instance", () => {
+  showMainWindow();
 });
 
 function quitApp() {
@@ -102,13 +129,10 @@ app.whenReady().then(async () => {
     // 4. Sync all local files to the database
     await syncFileSystem();
 
-    // Spotlight window — global shortcut toggle
-    registerSpotlightShortcut(toggleSpotlightWindow);
-    // Pre-create the window so first trigger is instant
-    createSpotlightWindow();
-    
+
+
     createTray();
-    
+
     // 2. Register startup with OS (idempotent — safe every run)
     registerStartup();
 
@@ -123,6 +147,25 @@ app.whenReady().then(async () => {
 
     // startGoogleAuth();
 
+    if (app.isPackaged) {
+      const port = await startNextServer();
+
+      const startTime = Date.now();
+      while (Date.now() - startTime < 30000) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${port}`);
+          if (res.ok) break;
+        } catch (err) {
+          // ignore and retry
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+
+    // Spotlight window — global shortcut toggle
+    registerSpotlightShortcut(toggleSpotlightWindow);
+    // Pre-create the window so first trigger is instant
+    createSpotlightWindow();
 
     // 6. Create main window
     if (!isBackgroundStartup) {
@@ -155,6 +198,7 @@ app.on("before-quit", (event) => {
       console.warn("[BrainOS] agent stop failed:", err.message);
     })
     .finally(() => {
+      stopNextServer();
       canQuit = true;
       app.quit();
     });

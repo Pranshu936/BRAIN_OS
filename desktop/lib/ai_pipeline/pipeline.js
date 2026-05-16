@@ -1,10 +1,10 @@
 import Database from "better-sqlite3";
-import * as sqliteVec from "sqlite-vec";
 import path from "path";
 import fs from "fs";
 import { DATABASE } from "../paths.js";
 import { backendRequest } from "../BackendRequest.js";
 import { understandQuery } from "./queryUnderstanding.js";
+import { loadSQLiteVec } from "../sqlite/loadSQLiteVec.js";
 
 const VECTOR_TIMEOUT_MS = 2500;
 const MAX_RESULTS = 20;
@@ -30,7 +30,7 @@ function openDb() {
     db.pragma("journal_mode = WAL");
     db.pragma("synchronous = NORMAL");
     try {
-        sqliteVec.load(db);
+        loadSQLiteVec(db);
         db.vec_loaded = true;
     } catch (_) {
         db.vec_loaded = false;

@@ -30,9 +30,15 @@ function appendHook(filePath, hookContent, create = true) {
 
 export async function installHook() {
     ensureBrainOsDir();
-    if (!fs.existsSync(EVENTS_LOG)) {
-        fs.mkdirSync(path.dirname(EVENTS_LOG), { recursive: true });
-        fs.writeFileSync(EVENTS_LOG, "", "utf8");
+    try {
+        if (!fs.existsSync(EVENTS_LOG)) {
+            fs.mkdirSync(path.dirname(EVENTS_LOG), { recursive: true });
+            fs.writeFileSync(EVENTS_LOG, "", "utf8");
+        }
+    } catch (err) {
+        // events.log may be momentarily locked by a PowerShell Add-Content call.
+        // This is non-fatal — the watcher will recreate the file on first use.
+        console.warn("[BrainOS] Could not initialize events.log (may be locked):", err.message);
     }
 
     const { platform } = process;
@@ -64,7 +70,7 @@ export async function installHook() {
             const { execSync } = await import("child_process");
             execSync(
                 `powershell -NoProfile -Command "if ((Get-ExecutionPolicy -Scope CurrentUser) -in @('Undefined', 'Restricted')) { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force }"`,
-                { timeout: 8000 }
+                { timeout: 8000, windowsHide: true }
             );
         } catch {
             // Execution policy setting failed

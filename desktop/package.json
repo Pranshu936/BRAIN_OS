@@ -1,14 +1,62 @@
 {
   "name": "brain-os",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "author": {
+    "name": "Orbit Studio",
+    "email": "orbitstudio@gmail.com",
+    "type": "organization"
+  },
+  "description": "Privacy-first personal memory system that monitors your work activity and enables semantic search across your entire digital history.",
   "private": true,
   "type": "module",
   "main": "electron/main/index.js",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "electron:dev": "wait-on http://localhost:3000 && electron . --no-sandbox --ozone-platform=x11 --enable-features=UseOzonePlatform",
-    "start": "concurrently -k -n NEXT,ELECTRON -c green,blue \"npm run dev\" \"npm run electron:dev\""
+    "electron:dev": "wait-on http://localhost:3000 && electron .",
+    "start": "concurrently -k -n NEXT,ELECTRON -c green,blue \"npm run dev\" \"npm run electron:dev\"",
+    "postinstall": "electron-builder install-app-deps",
+    "build:next": "next build && node scripts/copy-standalone.js",
+    "build": "npm run build:next",
+    "dist": "npm run build && electron-builder"
+  },
+  "build": {
+    "appId": "com.brainos.desktop",
+    "productName": "BrainOS",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      ".env",
+      "electron/**/*",
+      ".next/**/*",
+      ".next/standalone/node_modules/**/*",
+      "public/**/*",
+      "lib/**/*",
+      "scripts/**/*",
+      "services/**/*",
+      "types/**/*",
+      "package.json"
+    ],
+    "extraResources": [],
+    "asar": true,
+    "asarUnpack": [
+      ".next/**/*",
+      "node_modules/better-sqlite3/**/*",
+      "node_modules/keytar/**/*",
+      "node_modules/sqlite-vec/**/*",
+      "node_modules/sqlite-vec-windows-x64/**/*",
+      "**/*.node",
+      "**/*.dll"
+      ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/icons/win/icon.ico"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility",
+      "icon": "public/icons/png/256x256.png"
+    }
   },
   "dependencies": {
     "@parcel/watcher": "^2.5.6",
@@ -22,6 +70,7 @@
     "electron-store": "^11.0.2",
     "express": "^5.2.1",
     "framer-motion": "^12.33.0",
+    "get-port": "^7.2.0",
     "keytar": "^7.9.0",
     "lucide-react": "^0.562.0",
     "next": "16.1.1",
@@ -40,7 +89,8 @@
     "@types/react-dom": "^19",
     "concurrently": "^9.2.1",
     "electron": "^39.2.7",
-    "electron-rebuild": "^3.2.9",
+    "electron-builder": "^24.13.3",
+    "electron-icon-builder": "^2.0.1",
     "esbuild": "^0.25.11",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
