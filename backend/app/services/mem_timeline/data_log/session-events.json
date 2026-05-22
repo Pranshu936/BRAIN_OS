@@ -1,0 +1,302 @@
+[
+  {
+    "version": 1,
+    "status": "processed",
+    "updatedAt": 1778920007711,
+    "session": {
+      "id": "347562e3-9ed0-465b-a641-c7f27e257eb2",
+      "startedAt": 1778908337161,
+      "events": [
+        {
+          "entryType": "terminal",
+          "timestamp": 1778908337161,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents",
+          "command": "python -m venv venv"
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1778908344860,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents",
+          "command": ".\\venv\\Scripts\\activate"
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1778908376619,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents",
+          "command": "winget install LiveKit.LiveKitCLI"
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1778908401000,
+          "title": "LiveKit Docs",
+          "description": "Build realtime voice AI agents",
+          "url": "https://docs.livekit.io/",
+          "text": "Getting started with LiveKit Agents Python SDK voice pipeline",
+          "selected": [],
+          "duration": 220
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1778908420000,
+          "title": "GitHub - livekit/agents",
+          "description": "Official LiveKit agents repository",
+          "url": "https://github.com/livekit/agents",
+          "text": "Python voice AI agent examples with STT, TTS and LLM integration",
+          "selected": [
+            "AgentSession",
+            "VoicePipelineAgent"
+          ],
+          "duration": 320
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1778908582811,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents",
+          "command": "lk agent init my-agent --template agent-starter-python"
+        },
+        {
+          "entryType": "file",
+          "timestamp": 1778908610000,
+          "action": "MODIFIED",
+          "path": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents\\my-agent\\src\\agent.py"
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1778908721529,
+          "exitCode": "1",
+          "cwd": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents\\my-agent",
+          "command": "uv sync"
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1778908857126,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents\\my-agent",
+          "command": "uv sync"
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1778908920000,
+          "title": "Groq API Documentation",
+          "description": "Ultra-fast inference API docs",
+          "url": "https://console.groq.com/docs",
+          "text": "Using llama-3.1-8b-instant with Python",
+          "selected": [],
+          "duration": 190
+        }
+      ],
+      "dirs": [
+        "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents"
+      ],
+      "files": [
+        "agent.py"
+      ],
+      "dominantDir": "C:\\Users\\caili\\Desktop\\workspace\\projects\\livekit_ai_agents",
+      "endedAt": 1778909000000,
+      "reason": "manual"
+    },
+    "closedAt": 1778909000000
+  },
+
+  {
+    "version": 1,
+    "status": "processed",
+    "updatedAt": 1779000000000,
+    "session": {
+      "id": "anime-session-001",
+      "startedAt": 1778990000000,
+      "events": [
+        {
+          "entryType": "browser",
+          "timestamp": 1778990001000,
+          "title": "AnimeKhor - Watch Latest Chinese Anime",
+          "description": "Watch Chinese Anime Donghua online",
+          "url": "https://animekhor.org/",
+          "text": "The Immortal VS Superheroes Episode 20 Subtitles ENGLISH",
+          "selected": [],
+          "duration": 1800
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1778990500000,
+          "title": "YouTube",
+          "description": "Programming memes compilation",
+          "url": "https://youtube.com/watch?v=abc123",
+          "text": "Funniest programmer memes 2026",
+          "selected": [],
+          "duration": 1200
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1778990900000,
+          "title": "Spotify Web Player",
+          "description": "Listening to music",
+          "url": "https://open.spotify.com/",
+          "text": "Lo-fi coding mix",
+          "selected": [],
+          "duration": 2400
+        }
+      ],
+      "dirs": [],
+      "files": [],
+      "dominantDir": "",
+      "endedAt": 1778993000000,
+      "reason": "manual"
+    },
+    "closedAt": 1778993000000
+  },
+
+  {
+    "version": 1,
+    "status": "processed",
+    "updatedAt": 1779100000000,
+    "session": {
+      "id": "leetcode-session-001",
+      "startedAt": 1779090000000,
+      "events": [
+        {
+          "entryType": "browser",
+          "timestamp": 1779090001000,
+          "title": "Problems - LeetCode",
+          "description": "Practice coding interview questions",
+          "url": "https://leetcode.com/problemset/",
+          "text": "Dynamic Programming Binary Search Graph Theory",
+          "selected": [],
+          "duration": 2000
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1779090200000,
+          "title": "347. Top K Frequent Elements",
+          "description": "Medium LeetCode problem",
+          "url": "https://leetcode.com/problems/top-k-frequent-elements/",
+          "text": "Given an integer array nums and integer k",
+          "selected": [
+            "heap",
+            "bucket sort"
+          ],
+          "duration": 1400
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1779090500000,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\leetcode",
+          "command": "python solution.py"
+        },
+        {
+          "entryType": "file",
+          "timestamp": 1779090600000,
+          "action": "MODIFIED",
+          "path": "C:\\Users\\caili\\Desktop\\leetcode\\solution.py"
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1779090800000,
+          "title": "Top K Frequent Elements - Discussions",
+          "description": "Heap solution explanation",
+          "url": "https://leetcode.com/problems/top-k-frequent-elements/discuss/",
+          "text": "O(n log k) heap approach explanation",
+          "selected": [],
+          "duration": 700
+        }
+      ],
+      "dirs": [
+        "C:\\Users\\caili\\Desktop\\leetcode"
+      ],
+      "files": [
+        "solution.py"
+      ],
+      "dominantDir": "C:\\Users\\caili\\Desktop\\leetcode",
+      "endedAt": 1779091200000,
+      "reason": "manual"
+    },
+    "closedAt": 1779091200000
+  },
+
+  {
+    "version": 1,
+    "status": "processed",
+    "updatedAt": 1779200000000,
+    "session": {
+      "id": "brainos-session-001",
+      "startedAt": 1779200000000,
+      "events": [
+        {
+          "entryType": "terminal",
+          "timestamp": 1779200001000,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\BrainOS",
+          "command": "git fetch --all"
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1779200020000,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\BrainOS",
+          "command": "git reset --hard origin/main"
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1779200100000,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\BrainOS\\daemon",
+          "command": "npm i"
+        },
+        {
+          "entryType": "terminal",
+          "timestamp": 1779200200000,
+          "exitCode": "0",
+          "cwd": "C:\\Users\\caili\\Desktop\\BrainOS\\desktop",
+          "command": "npm start"
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1779200300000,
+          "title": "Electron Documentation",
+          "description": "Electron app development",
+          "url": "https://electronjs.org/docs",
+          "text": "IPC communication between main and renderer process",
+          "selected": [],
+          "duration": 500
+        },
+        {
+          "entryType": "file",
+          "timestamp": 1779200400000,
+          "action": "CREATED",
+          "path": "C:\\Users\\caili\\Desktop\\BrainOS\\desktop\\src\\memory.ts"
+        },
+        {
+          "entryType": "file",
+          "timestamp": 1779200500000,
+          "action": "MODIFIED",
+          "path": "C:\\Users\\caili\\Desktop\\BrainOS\\desktop\\src\\memory.ts"
+        },
+        {
+          "entryType": "browser",
+          "timestamp": 1779200600000,
+          "title": "GitHub - electron/electron",
+          "description": "Electron source code",
+          "url": "https://github.com/electron/electron",
+          "text": "Desktop applications with JavaScript HTML and CSS",
+          "selected": [],
+          "duration": 600
+        }
+      ],
+      "dirs": [
+        "C:\\Users\\caili\\Desktop\\BrainOS"
+      ],
+      "files": [
+        "memory.ts"
+      ],
+      "dominantDir": "C:\\Users\\caili\\Desktop\\BrainOS",
+      "endedAt": 1779200900000,
+      "reason": "manual"
+    },
+    "closedAt": 1779200900000
+  }
+]
