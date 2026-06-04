@@ -149,12 +149,5 @@ Activity Data:
 """
 
     final_summary = ask_llm(final_prompt)
-    
-    embedding = get_embedding_model(final_summary)
 
-    summary = parse_final_summary(final_summary)
-
-    return {
-        "summary": summary["summary"],
-        "embedding": embedding,
-    }
+    return parse_final_summary(final_summary)

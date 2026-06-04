@@ -13,20 +13,20 @@ with open(DATA_FILE, "r", encoding="utf-8") as f:
     data = json.load(f)
 
 print("=" * 60)
-print("TEST 1: POST /timeline/summarize (Looping all individual sessions)")
+print("TEST 1: POST /timeline/summarize (full session with chunks)")
 print("=" * 60)
 
-for i, session_data in enumerate(data):
-    print(f"\n--- Processing Session {i + 1} ({session_data['session']['id']}) ---")
-    r = requests.post(f"{BASE_URL}/summarize", json=session_data)
-    print(f"Status: {r.status_code}")
-    print(json.dumps(r.json(), indent=2))
+# The data file is a single session wrapper with chunks inside
+# Send the whole thing — the API will iterate over chunks internally
+r = requests.post(f"{BASE_URL}/summarize", json=data)
+print(f"Status: {r.status_code}")
+print(json.dumps(r.json(), indent=2))
 
 print("\n" + "=" * 60)
-print("TEST 2: POST /timeline/overall (All sessions)")
+print("TEST 2: POST /timeline/overall (wrap as multi-session)")
 print("=" * 60)
 
-# Pass all session wrappers in the "sessions" list
-r2 = requests.post(f"{BASE_URL}/overall", json={"sessions": data})
+# Wrap the single session in the multi-session format
+r2 = requests.post(f"{BASE_URL}/overall", json={"sessions": [data]})
 print(f"Status: {r2.status_code}")
 print(json.dumps(r2.json(), indent=2))
