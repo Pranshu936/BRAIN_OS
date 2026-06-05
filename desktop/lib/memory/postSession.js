@@ -40,6 +40,7 @@ function writeChunkResultToFile(filePath, chunkIndex, result) {
     if (!chunks || !chunks[chunkIndex]) return;
 
     chunks[chunkIndex] = { ...chunks[chunkIndex], ...result };
+    payload.session = { ...payload.session, chunks };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), "utf8");
 }
 

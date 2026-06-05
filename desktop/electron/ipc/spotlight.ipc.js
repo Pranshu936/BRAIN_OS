@@ -1,4 +1,4 @@
-import { ipcMain } from "electron";
+import { ipcMain, shell } from "electron";
 import { spawn } from "child_process";
 import { getApps } from "../../lib/spotlight/app.cache.js";
 import { searchApps } from "../../lib/spotlight/fuse.js";
@@ -32,6 +32,11 @@ export function registerSpotlightIPC() {
 
             if (!app || !app.exec) {
                 return false;
+            }
+
+            if (process.platform === "win32" || process.platform === "darwin") {
+                await shell.openPath(app.exec);
+                return true;
             }
 
             const parts = parseExec(app.exec);

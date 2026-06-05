@@ -21,7 +21,6 @@ import { PID_FILE, READY_FILE } from "../../lib/paths.js";
 import { SessionDetector } from "../../lib/memory/sessionDetechtor.js";
 import { startBrowserServer } from "../../lib/browser/server.js";
 import { recoverMemorySessions } from "../../lib/memory/sessionRecovery.js";
-import { startRenderPing } from "../../scripts/renderPing.js";
 import { startAppTracker } from "../../lib/app-session/tracker.js";
 
 // ── track everything we start so shutdown can stop it cleanly ──
@@ -31,7 +30,6 @@ const state = {
   fileScannerLogWatcher: null,
   isShuttingDown: false,
   sessionDetector: null,
-  renderPing: null,
   keepAliveInterval: null,
   started: false,
 };
@@ -73,7 +71,6 @@ async function shutdown(signal, { exitProcess = false } = {}) {
   await Promise.allSettled([
     state.browserServer?.stop(),
     state.commandWatcher?.stop(),
-    state.renderPing?.stop(),
     stopLogRotationService(),
     stopGlobalWatcher(),
     saveLastSeenTimestamp(getLastProcessedTimestamp()),
@@ -176,9 +173,6 @@ export async function startAgent() {
     markReady();
     state.started = true;
     console.log(`[BrainOS Agent] ready (pid ${process.pid})`);
-
-    // Keep Render backend awake
-    state.renderPing = startRenderPing();
 
     // Retry closed session files that could not be summarized on the first pass.
     setTimeout(async () => {

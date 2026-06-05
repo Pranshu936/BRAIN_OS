@@ -1,9 +1,9 @@
 import Database from "better-sqlite3";
-import * as sqliteVec from "sqlite-vec";
 import { DATABASE } from "../paths.js";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
+import { loadSQLiteVec } from "../sqlite/loadSQLiteVec.js";
 
 const dbDir = path.dirname(DATABASE);
 if (!fs.existsSync(dbDir)) {
@@ -13,7 +13,7 @@ if (!fs.existsSync(dbDir)) {
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
-sqliteVec.load(db);
+loadSQLiteVec(db);
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS fs_nodes (

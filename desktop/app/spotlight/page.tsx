@@ -33,7 +33,7 @@ export default function SpotlightPage() {
         return;
       }
 
-      if (!results.length) return;
+      if (!results.length && e.key !== "Enter") return;
 
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -53,6 +53,12 @@ export default function SpotlightPage() {
 
       if (e.key === "Enter") {
         e.preventDefault();
+
+        if (!results.length) {
+          await window.electronAPI.app.showMainWindow();
+          window.close();
+          return;
+        }
 
         const app = results[selectedIndex];
 
