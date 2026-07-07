@@ -86,19 +86,45 @@ export class SessionDetector {
     this._gapTimer = null;
     this._chunkTimer = null;
     this._closing = false;
+    this._eventQueue = [];
+    this._processingQueue = false;
   }
 
   onEvent(event) {
     if (this._closing) return;
 
-    if (!this._currentSession) {
-      this._startSession(event);
-    } else if (!this._currentChunk) {
-      this._startChunk(event);
-    } else {
-      this._extendChunk(event);
+    this._eventQueue.push(event);
+    if (!this._processingQueue) {
+      this._processingQueue = true;
+      setImmediate(() => this._drainEventQueue());
     }
-    this._resetGapTimer();
+  }
+
+  _drainEventQueue() {
+    const nextEvent = this._eventQueue.shift();
+    if (!nextEvent) {
+      this._processingQueue = false;
+      return;
+    }
+
+    try {
+      if (!this._currentSession) {
+        this._startSession(nextEvent);
+      } else if (!this._currentChunk) {
+        this._startChunk(nextEvent);
+      } else {
+        this._extendChunk(nextEvent);
+      }
+      this._resetGapTimer();
+    } catch (err) {
+      console.error("[Session] event handling failed:", err.message);
+    }
+
+    if (this._eventQueue.length > 0) {
+      setImmediate(() => this._drainEventQueue());
+    } else {
+      this._processingQueue = false;
+    }
   }
 
   _startSession(event = {}) {
@@ -232,6 +258,11 @@ export class SessionDetector {
   async flush() {
     clearTimeout(this._gapTimer);
     clearInterval(this._chunkTimer);
+
+    while (this._eventQueue.length > 0) {
+      this._drainEventQueue();
+    }
+
     if (this._currentSession) {
       await this._closeSession("shutdown");
     }
