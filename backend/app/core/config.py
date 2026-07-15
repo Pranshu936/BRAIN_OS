@@ -13,6 +13,7 @@ class Settings:
         self.OCR_API_KEY = os.getenv("OCR_API_KEY")
         self.GAPI_KEY = os.getenv("GAPI_KEY")
         self.GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+        self.OPEN_ROUTRE_KEY = os.getenv("OPEN_ROUTRE_KEY")
         self.REQUEST_TIMEOUT_SECONDS = int(os.getenv("REQUEST_TIMEOUT_SECONDS", "30"))
         self.GROQ_API_URL = os.getenv("GROQ_API_URL")
         self.GROQ_MODEL = os.getenv("GROQ_MODEL")

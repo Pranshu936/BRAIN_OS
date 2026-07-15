@@ -3,12 +3,11 @@ import time
 
 from app.core.config import settings
 from app.schemas.file_system import SummaryRequest
-from huggingface_hub import InferenceClient
+from openai import OpenAI
 
 logger = logging.getLogger(__name__)
 
-# Qwen 2.5 72B Instruct - From sum.py
-MODEL_ID = "Qwen/Qwen2.5-72B-Instruct"
+MODEL_ID = "qwen/qwen3-32b"
 
 # ── Prompt builder ─────────────────────────────────────────────
 
@@ -53,10 +52,13 @@ Rules:
 # ── LLM call ──────────────────────────────────────────────────
 
 def generate_summary(req: SummaryRequest) -> str:
-    if not settings.HF_TOKEN:
+    if not settings.OPEN_ROUTRE_KEY:
         raise RuntimeError("HF_TOKEN is not set")
 
-    client = InferenceClient(token=settings.HF_TOKEN)
+    client = OpenAI(
+        api_key=settings.OPEN_ROUTRE_KEY,
+        base_url="https://openrouter.ai/api/v1",
+    )
     prompt = _build_prompt(req)
 
     messages = [
@@ -73,12 +75,11 @@ def generate_summary(req: SummaryRequest) -> str:
     summary = ""
     for attempt in range(3):
         try:
-            # use chat_completion instead of text_generation
-            response = client.chat_completion(
-                messages=messages,
+            response = client.chat.completions.create(
                 model=MODEL_ID,
+                messages=messages,
                 max_tokens=100,
-                temperature=0.3
+                temperature=0.3,
             )
             
             summary = response.choices[0].message.content.strip()

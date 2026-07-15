@@ -34,6 +34,22 @@ function openDb() {
     return db;
 }
 
+function migrateSchema(db) {
+    // Safely add columns that may be missing from tables created by earlier versions.
+    const addColumnIfMissing = (table, column, type) => {
+        const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+        if (!cols.some(c => c.name === column)) {
+            db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+        }
+    };
+
+    try {
+        addColumnIfMissing("browser_events", "duration", "INTEGER");
+        addColumnIfMissing("browser_events", "selected", "TEXT");
+        addColumnIfMissing("browser_events", "description", "TEXT");
+    } catch (_) { /* table may not exist yet — ensureTables will create it */ }
+}
+
 function ensureTables(db) {
     db.exec(`
         CREATE TABLE IF NOT EXISTS fs_nodes (
@@ -177,6 +193,7 @@ export async function answerQuery(query) {
 
     try {
         ensureTables(db);
+        migrateSchema(db);
         refreshFts(db);
 
         // Phase 1 — LLM query planner

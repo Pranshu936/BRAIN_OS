@@ -312,10 +312,16 @@ async function _generateSummary(filePath, chunks) {
 }
 
 export const scanFile = async (filePath, options = {}) => {
-    const node = findNodeByPath(filePath);
+    let node = findNodeByPath(filePath);
     if (!node) {
-        console.log(`[scanner] Node not found, skipping: ${filePath}`);
-        return null;
+        try {
+            insertNode(filePath);
+            node = findNodeByPath(filePath);
+            if (!node) throw new Error("Insert failed");
+        } catch (e) {
+            console.log(`[scanner] Node not found and could not be inserted, skipping: ${filePath}`, e.message);
+            return null;
+        }
     }
  
     // ── Extract chunks ────────────────────────────────────────
@@ -354,16 +360,29 @@ export const scanFile = async (filePath, options = {}) => {
 };
  
 export const scanImage = async (filePath, options = {}) => {
-    const node = findNodeByPath(filePath);
+    let node = findNodeByPath(filePath);
     if (!node) {
-        console.log(`[scanner] Node not found for image, skipping: ${filePath}`);
-        return null;
+        try {
+            insertNode(filePath);
+            node = findNodeByPath(filePath);
+            if (!node) throw new Error("Insert failed");
+        } catch (e) {
+            console.log(`[scanner] Node not found and could not be inserted for image, skipping: ${filePath}`, e.message);
+            return null;
+        }
     }
  
     try {
         const imageBuffer = fs.readFileSync(filePath);
+        const ext = path.extname(filePath).toLowerCase();
+        const mimeTypes = {
+            ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".gif": "image/gif", ".bmp": "image/bmp", ".webp": "image/webp",
+            ".tif": "image/tiff", ".tiff": "image/tiff", ".svg": "image/svg+xml",
+            ".pdf": "application/pdf",
+        };
         const formData    = new FormData();
-        formData.append("image", new Blob([imageBuffer]), path.basename(filePath));
+        formData.append("image", new Blob([imageBuffer], { type: mimeTypes[ext] || "application/octet-stream" }), path.basename(filePath));
  
         const res = await backendFormRequest("/image/summarize", "POST", formData);
         if (!res.ok) {

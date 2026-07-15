@@ -1,14 +1,9 @@
-from huggingface_hub import InferenceClient
+from sentence_transformers import SentenceTransformer
 import os
 
-HF_TOKEN = os.getenv("HF_TOKEN")
-
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_NAME = "all-MiniLM-L6-v2"
+model = SentenceTransformer(MODEL_NAME)
 
 def get_embedding_model(input):
-    client = InferenceClient(token=HF_TOKEN)
-    embedding = client.feature_extraction(
-        text=input,
-        model=MODEL_NAME
-    )
+    embedding = model.encode(input)
     return embedding.tolist()

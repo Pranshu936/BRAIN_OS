@@ -17,7 +17,9 @@ def llm_parse(response_text):
     
     cleaned = re.sub(r'```json|```', '', response_text).strip()
 
-    if cleaned.startswith('[') and cleaned.endswith(']'):
-        cleaned = json.loads(cleaned)[0]
+    parsed = json.loads(cleaned)
 
-    return json.loads(cleaned)
+    if isinstance(parsed, list):
+        return parsed[0] if parsed else {}
+
+    return parsed
