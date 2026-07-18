@@ -8,7 +8,7 @@ client = OpenAI(
     api_key=settings.OPEN_ROUTRE_KEY,
 )
 
-MODEL_NAME = "mistralai/ministral-3b-2512"
+MODEL_NAME = "openai/gpt-4o-mini"
 
 JSON_SCHEMA = """{
     "explanation": "Explain what the image represents in simple human language.",
@@ -19,8 +19,8 @@ JSON_SCHEMA = """{
 
 
 def humanize_response(clean_text):
-    """OCR text path: OpenRouter LLM interprets extracted text."""
 
+    # OpenRouter LLM interprets extracted text
     prompt = f"""
     OCR Text:
     \"\"\"
@@ -44,16 +44,20 @@ def humanize_response(clean_text):
     return llm_parse(result)
 
 
-def vision_summarize(image_bytes: bytes, mime_type: str = "image/png"):
-    """Vision path: OpenRouter directly analyzes the image when no OCR text is found.
-    Note: The chosen model must support vision capabilities.
-    """
+# OpenRouter directly analyzes the image. 
+# Can also take ocr_text as a hint.
+def vision_summarize(image_bytes: bytes, mime_type: str = "image/png", ocr_text: str = None):
     
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
     data_url = f"data:{mime_type};base64,{b64_image}"
 
-    prompt = f"""Analyze this image and return ONLY JSON.
+    prompt = "Analyze this image and return ONLY JSON."
+    
+    if ocr_text:
+        prompt += f"\n\nHint - Here is some text extracted from the image via OCR:\n{ocr_text}"
 
+    prompt += f"""
+    
     {JSON_SCHEMA}
 
     Respond clearly and concisely.
@@ -62,7 +66,7 @@ def vision_summarize(image_bytes: bytes, mime_type: str = "image/png"):
     """
 
     response = client.chat.completions.create(
-        model="meta-llama/llama-3.2-11b-vision-instruct:free",
+        model=MODEL_NAME,
         messages=[
             {
                 "role": "user",
