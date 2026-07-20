@@ -10,27 +10,23 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 
 COOKIE_NAME = "access_token"
 
+
 @router.post("/register")
 async def register(data: RegisterRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == data.email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="User already exists")
 
-    user = User(
-        name=data.name,
-        email=data.email,
-        password=hash_password(data.password)
-    )
+    user = User(name=data.name, email=data.email, password=hash_password(data.password))
     db.add(user)
     await db.commit()
 
     return {"message": "User registered successfully"}
 
+
 @router.post("/login")
 async def login(
-    data: LoginRequest,
-    response: Response,
-    db: AsyncSession = Depends(get_db)
+    data: LoginRequest, response: Response, db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
@@ -44,15 +40,13 @@ async def login(
         key=COOKIE_NAME,
         value=token,
         httponly=True,
-        secure=False,       # TRUE in production
+        secure=False,  # TRUE in production
         samesite="lax",
-        max_age=60 * 60
+        max_age=60 * 60,
     )
 
-    return {
-        "message": "Login successful",
-        "token": token
-    }
+    return {"message": "Login successful", "token": token}
+
 
 @router.post("/logout")
 async def logout(response: Response):

@@ -51,9 +51,7 @@ def timeline_overall(request: TimelineMultiSessionRequest):
         for req in request.sessions:
             session = req.session
             for chunk in session.chunks:
-                all_session_dicts.append(
-                    _build_session_data(session, chunk)
-                )
+                all_session_dicts.append(_build_session_data(session, chunk))
 
         result = generate_final_summary(all_session_dicts)
 

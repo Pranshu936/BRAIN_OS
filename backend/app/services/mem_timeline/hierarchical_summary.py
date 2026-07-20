@@ -3,6 +3,7 @@ from app.services.mem_timeline.llm_parser import parse_final_summary
 from app.services.file_system.embedding import get_embedding_model
 import os
 from dotenv import load_dotenv
+from app.prompts.mem_timeline_hierarchical_summary import CHUNK_SUMMARY_PROMPT, FINAL_SUMMARY_PROMPT
 
 load_dotenv()
 
@@ -84,28 +85,7 @@ Importance: {item['importance']}
 
 """
 
-    prompt = f"""
-You are analyzing multiple user sessions.
-
-Generate:
-
-Title: <overall high level title>
-
-Summary:
-<overall combined summary>
-
-Focus on:
-- repeated activities
-- projects
-- learning patterns
-- technologies used
-- progression of work
-
-Just return the summary, do NOT include the individual session summaries in the output.
-
-Sessions:
-{text}
-"""
+    prompt = CHUNK_SUMMARY_PROMPT.format(text=text)
 
     return ask_llm(prompt)
 
@@ -129,24 +109,7 @@ Summary:
 {s.get("summary")}
 """
 
-    final_prompt = f"""
-Generate a concise overall summary
-of the user's activity history.
-
-Rules:
-- single paragraph only
-- highly informative
-- short but meaningful
-- mention repeated workflows/projects
-- mention important technologies/tools
-- infer main focus areas
-- avoid generic wording
-- avoid fluff
-- sound like an intelligent activity recap
-
-Activity Data:
-{combined}
-"""
+    final_prompt = FINAL_SUMMARY_PROMPT.format(combined=combined)
 
     final_summary = ask_llm(final_prompt)
 

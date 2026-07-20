@@ -5,12 +5,14 @@ from app.services.mem_timeline.context_build import build_context
 from app.services.mem_timeline.llm_parser import parse_llm_response
 from app.services.mem_timeline.session_type import (
     detect_session_type_counts,
-    decide_session_type
+    decide_session_type,
 )
 from app.services.mem_timeline.context_build import classify_app
 from app.services.file_system.embedding import get_embedding_model
 import os
 from dotenv import load_dotenv
+
+from backend.app.prompts.mem_timeline_summary import SINGLE_SUMMARY
 
 load_dotenv()
 
@@ -18,25 +20,21 @@ load_dotenv()
 if USE_GEMINI:
     from google import genai
 
-    client = genai.Client(
-        api_key=os.getenv("Gemini_Key")
-    )
+    client = genai.Client(api_key=os.getenv("Gemini_Key"))
 
 # ===== GROQ =====
 elif USE_GROQ:
     from groq import Groq
 
-    groq_client = Groq(
-        api_key=os.getenv("Groq_Key")
-    )
+    groq_client = Groq(api_key=os.getenv("Groq_Key"))
 
 else:
     raise Exception("Must choose either Gemini or Groq")
 
 
 def summarize(session_data):
-    """Summarize a session. 
-    
+    """Summarize a session.
+
     Accepts the new session dict format:
     {
         "events": [...],
@@ -61,7 +59,11 @@ def summarize(session_data):
         for app in apps:
             name = app.get("appName", "")
             focus = app.get("focusTime", 0)
-            if name in ["Windows Shell Experience Host", "SearchHost.exe", "Windows Explorer"]:
+            if name in [
+                "Windows Shell Experience Host",
+                "SearchHost.exe",
+                "Windows Explorer",
+            ]:
                 continue
             if focus > 2000:
                 app_lines.append(f"  - {name}: {round(focus/60000, 1)} min focus")
@@ -77,47 +79,18 @@ def summarize(session_data):
     if dominant_dir:
         project_info = f"\nProject: {dominant_dir}"
 
-    prompt = f"""
-You are analyzing a user's activity session.
-
-Return ONLY in this exact format:
-
-Title: <specific title>
-Summary: <2-3 line summary>
-Importance: <0-1 number>
-
-Rules:
-- NEVER return markdown
-- NEVER add extra sections
-- Mention actual platforms/tools
-- Be concise but descriptive
-- Infer user intent from browser titles, commands, and active applications
-- Consider which apps had the most focus time
-
-Session Type Detected:
-{session_type}
-
-Category Scores:
-{counts}
-{app_info}
-{project_info}
-
-Importance Rules:
-0.9-1.0 → deep coding/building/debugging
-0.7-0.9 → productive engineering/learning
-0.5-0.7 → focused browsing/research
-0.2-0.5 → casual browsing
-0.0-0.2 → passive entertainment
-
-Session Data:
-{context}
-"""
+    prompt = SINGLE_SUMMARY.format(
+        session_type=session_type,
+        counts=counts,
+        app_info=app_info,
+        project_info=project_info,
+        context=context,
+    )
 
     if USE_GEMINI:
 
         response = client.models.generate_content(
-            model='gemini-flash-latest',
-            contents=[prompt]
+            model="gemini-flash-latest", contents=[prompt]
         )
 
         llm_response = response.text
@@ -125,13 +98,7 @@ Session Data:
     elif USE_GROQ:
 
         completion = groq_client.chat.completions.create(
-            model="llama-3.1-8b-instant",
-            messages=[
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ]
+            model="llama-3.1-8b-instant", messages=[{"role": "user", "content": prompt}]
         )
 
         llm_response = completion.choices[0].message.content
@@ -143,16 +110,22 @@ Session Data:
     for app in apps:
         name = app.get("appName", "")
         focus = app.get("focusTime", 0)
-        if focus < 2000 or name in ["Windows Shell Experience Host", "SearchHost.exe", "Windows Explorer"]:
+        if focus < 2000 or name in [
+            "Windows Shell Experience Host",
+            "SearchHost.exe",
+            "Windows Explorer",
+        ]:
             continue
 
-        app_usage.append({
-            "app": name,
-            "title": app.get("title", ""),
-            "focusMin": round(focus / 60000, 1),
-            "durationMin": round(app.get("durationSeconds", 0) / 60, 1),
-            "category": classify_app(name),
-        })
+        app_usage.append(
+            {
+                "app": name,
+                "title": app.get("title", ""),
+                "focusMin": round(focus / 60000, 1),
+                "durationMin": round(app.get("durationSeconds", 0) / 60, 1),
+                "category": classify_app(name),
+            }
+        )
 
     return {
         "title": parsed["title"],

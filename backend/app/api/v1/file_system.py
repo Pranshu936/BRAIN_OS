@@ -33,6 +33,7 @@ def _cache_key(req: SummaryRequest) -> str:
 
 # ── /summary ──────────────────────────────────────────────────
 
+
 @router.post("/summary", response_model=SummaryResponse)
 async def generate_file_summary(req: SummaryRequest):
     if not req.chunks:
@@ -52,7 +53,9 @@ async def generate_file_summary(req: SummaryRequest):
         summary = await loop.run_in_executor(None, partial(generate_summary, req))
         _cache[key] = summary
     except Exception as e:
-        logger.error("[summary] LLM failed for %s — using heuristic. Error: %s", req.file_name, e)
+        logger.error(
+            "[summary] LLM failed for %s — using heuristic. Error: %s", req.file_name, e
+        )
         summary = _heuristic_fallback(req)
 
     embedding = get_embedding_model(summary)
@@ -60,6 +63,7 @@ async def generate_file_summary(req: SummaryRequest):
 
 
 # ── /embed ────────────────────────────────────────────────────
+
 
 @router.post("/embed")
 def get_embedding(req: chunkRequest):
@@ -70,7 +74,9 @@ def get_embedding(req: chunkRequest):
 async def generate_search_answer(req: QueryAnswerRequest):
     """Legacy answer endpoint used by the old semantic search flow (takes req.results[])."""
     if not req.results:
-        return QueryAnswerResponse(answer="I couldn't find a confident match in your indexed files.")
+        return QueryAnswerResponse(
+            answer="I couldn't find a confident match in your indexed files."
+        )
 
     loop = get_event_loop()
     try:
@@ -78,13 +84,18 @@ async def generate_search_answer(req: QueryAnswerRequest):
     except Exception as e:
         logger.error("[answer] LLM failed, using grounded fallback. Error: %s", e)
         top = req.results[0]
-        prefix = "I couldn't find a confident match, but the closest result is" if req.confidence == "low" else "The best match is"
+        prefix = (
+            "I couldn't find a confident match, but the closest result is"
+            if req.confidence == "low"
+            else "The best match is"
+        )
         answer = f"{prefix} {top.path}. {top.summary or ''}".strip()
 
     return QueryAnswerResponse(answer=answer)
 
 
 # ── /plan ──────────────────────────────────────────────────────────────────
+
 
 @router.post("/plan", response_model=LLMProxyResponse)
 async def llm_plan(req: LLMProxyRequest):
@@ -127,6 +138,7 @@ async def llm_plan(req: LLMProxyRequest):
 # { system, message } — the two routes are distinguished by the request body shape,
 # but FastAPI picks by path. We expose this at a distinct path to avoid conflicts.
 # The pipeline.js calls /file-system/answer, so we override it here cleanly:
+
 
 @router.post("/answer", response_model=LLMProxyResponse, include_in_schema=False)
 async def llm_answer_proxy(req: LLMProxyRequest):

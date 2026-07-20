@@ -25,37 +25,51 @@ OCR_PAYLOAD = {
 from io import BytesIO
 from PIL import Image
 
+
 def _compress_image_bytes(raw_bytes: bytes) -> bytes:
     # Resizes and compresses an image to fit inside API payload limits.
     img = Image.open(BytesIO(raw_bytes))
     if img.mode != "RGB":
         img = img.convert("RGB")
-    
+
     # Resize down to max 1024x1024
     img.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
-    
+
     # Save as compressed JPEG
     buffer = BytesIO()
     img.save(buffer, format="JPEG", quality=85)
     return buffer.getvalue()
 
+
 _EXT_TO_MIME = {
-    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-    ".gif": "image/gif", ".bmp": "image/bmp", ".webp": "image/webp",
-    ".tif": "image/tiff", ".tiff": "image/tiff", ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+    ".webp": "image/webp",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
+    ".svg": "image/svg+xml",
 }
+
 
 def _resolve_mime(upload: UploadFile) -> str:
     # Best-effort MIME type from the upload metadata or filename.
     if upload.content_type and upload.content_type != "application/octet-stream":
         return upload.content_type
     if upload.filename:
-        ext = "." + upload.filename.rsplit(".", 1)[-1].lower() if "." in upload.filename else ""
+        ext = (
+            "." + upload.filename.rsplit(".", 1)[-1].lower()
+            if "." in upload.filename
+            else ""
+        )
         return _EXT_TO_MIME.get(ext, "image/png")
     return "image/png"
 
 
 # ── OCR helper ────────────────────────────────────────────────────────────────
+
 
 def _try_ocr(filename: str, file_bytes: bytes, content_type: str) -> Optional[str]:
     # Attempt OCR; return cleaned text or None if no text was found.
@@ -88,14 +102,15 @@ def _try_ocr(filename: str, file_bytes: bytes, content_type: str) -> Optional[st
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
 
+
 @router.post("/summarize", response_model=SummaryResponse)
 async def analyze_image(image: UploadFile = File(...)):
     try:
         raw_bytes = await image.read()
-        
+
         # Compress the image instantly
         compressed_bytes = _compress_image_bytes(raw_bytes)
-        
+
         filename = "image.jpg"
         mime_type = "image/jpeg"
 
@@ -108,7 +123,9 @@ async def analyze_image(image: UploadFile = File(...)):
         else:
             # No text or sparse text → send image directly to Vision LLM
             logger.info("Image has sparse or no text, using Vision LLM path")
-            image_data = vision_summarize(compressed_bytes, mime_type, ocr_text=ocr_text)
+            image_data = vision_summarize(
+                compressed_bytes, mime_type, ocr_text=ocr_text
+            )
 
         summary = image_data["one_line_summary"]
         embedding = get_embedding_model(summary)
