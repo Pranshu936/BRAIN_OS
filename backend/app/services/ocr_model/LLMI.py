@@ -10,7 +10,7 @@ client = OpenAI(
 
 MODEL_NAME = "openai/gpt-4o-mini"
 
-from backend.app.prompts.image_response import (
+from app.prompts.image_response import (
     JSON_SCHEMA,
     HUMANIZE_PROMPT,
     VISION_PROMPT_BASE,

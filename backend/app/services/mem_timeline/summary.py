@@ -12,7 +12,7 @@ from app.services.file_system.embedding import get_embedding_model
 import os
 from dotenv import load_dotenv
 
-from backend.app.prompts.mem_timeline_summary import SINGLE_SUMMARY
+from app.prompts.mem_timeline_summary import SINGLE_SUMMARY
 
 load_dotenv()
 

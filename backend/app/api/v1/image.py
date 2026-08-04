@@ -6,9 +6,11 @@ from app.schemas.file_system import SummaryResponse
 from app.services.file_system.embedding import get_embedding_model
 from app.services.ocr_model.LLMI import humanize_response, vision_summarize
 from app.services.ocr_model.normalize import clean_ocr_text
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File
+from fastapi.responses import JSONResponse
 import requests
 from app.core.config import settings
+from app.core.errorState import ErrorState
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/image", tags=["Image"])
@@ -103,7 +105,7 @@ def _try_ocr(filename: str, file_bytes: bytes, content_type: str) -> Optional[st
 # ── Endpoint ──────────────────────────────────────────────────────────────────
 
 
-@router.post("/summarize", response_model=SummaryResponse)
+@router.post("/summarize")
 async def analyze_image(image: UploadFile = File(...)):
     try:
         raw_bytes = await image.read()
@@ -130,10 +132,10 @@ async def analyze_image(image: UploadFile = File(...)):
         summary = image_data["one_line_summary"]
         embedding = get_embedding_model(summary)
 
-        return SummaryResponse(summary=summary, embedding=embedding)
+        success_res = ErrorState(success=True, message="Image analyzed successfully", status_code=200, summary=summary, embedding=embedding)
+        return JSONResponse(status_code=200, content=success_res.to_dict())
 
-    except HTTPException:
-        raise
     except Exception as e:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        error_res = ErrorState(success=False, message="An unexpected error occurred", status_code=500, details=str(e))
+        return JSONResponse(status_code=500, content=error_res.to_dict())
