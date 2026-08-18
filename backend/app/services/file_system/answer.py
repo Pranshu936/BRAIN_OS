@@ -4,21 +4,12 @@ from groq import Groq
 
 from app.core.config import settings
 from app.schemas.file_system import QueryAnswerRequest
+from app.prompts.file_system_answer import file_system_answer_prompt
 
 logger = logging.getLogger(__name__)
 
 
-SYSTEM_PROMPTS = {
-    "find_file": """You answer file-location questions for a personal file assistant.
-State the best file path directly, mention last access if present, and note deleted files.
-Use only the supplied sources. Do not invent paths or facts. Keep the answer under 200 tokens.""",
-    "recall_activity": """You answer activity-recall questions from supplied BrainOS context.
-Describe what the user was doing, reference specific files from sources, and place it in time only if the context contains time.
-Use only supplied sources. Keep the answer under 200 tokens.""",
-    "topic_search": """You synthesize what the user's indexed files say about a topic.
-Cite specific file paths as sources. Use only supplied sources and be concise.
-Keep the answer under 200 tokens.""",
-}
+SYSTEM_PROMPTS = file_system_answer_prompt
 
 
 def generate_query_answer(req: QueryAnswerRequest) -> str:

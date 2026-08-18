@@ -5,6 +5,11 @@ import ssl
 from app.core.config import settings
 
 _raw_url = settings.DATABASE_URL
+if _raw_url:
+    if _raw_url.startswith("postgresql://"):
+        _raw_url = _raw_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    elif _raw_url.startswith("postgresql+psycopg2://"):
+        _raw_url = _raw_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://", 1)
 
 # asyncpg does NOT support sslmode / channel_binding as URL query params.
 # Strip them out and handle SSL via connect_args instead.

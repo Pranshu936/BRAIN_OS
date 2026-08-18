@@ -4,6 +4,7 @@ import time
 from app.core.config import settings
 from app.schemas.file_system import SummaryRequest
 from openai import OpenAI
+from app.prompts.file_system_summary import file_system_summary_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -35,18 +36,7 @@ Key sections from this file:
 {chunk_block}"""
 
 
-SYSTEM_PROMPT = """You are a precise technical indexer for a personal file system assistant.
-Your job is to write a 2-3 sentence description of a file based on its key sections.
-
-Rules:
-- Be specific: mention actual function names, class names, variable names, or topic names you see in the file
-- Do NOT start with "This file", "The file", "This code", or "This script"
-- Do NOT use filler phrases like "defines functions for" or "contains code that"
-- Start directly with what the file IS, e.g. "SQLite indexer implementing..." or "React dashboard component rendering..."
-- If it is a data/config file, describe its actual content (what data it holds, what it configures)
-- If it is a code file, mention its primary exports, key types, or entry points
-- Output only the description — no preamble, no labels, nothing else
-- Minimum 2 full sentences"""
+SYSTEM_PROMPT = file_system_summary_prompt
 
 
 # ── LLM call ──────────────────────────────────────────────────
