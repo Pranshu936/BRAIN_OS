@@ -16,9 +16,5 @@ class SummaryResponse(BaseModel):
     embedding: list[float]
 
 
-class chunkRequest(BaseModel):
-    text: str
-
-
 class ChunkListRequest(BaseModel):
     chunks: list[str]
