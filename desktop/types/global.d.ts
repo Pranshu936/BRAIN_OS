@@ -140,7 +140,7 @@ declare global {
 
         getAllNodes: () => Promise<{ success: boolean, nodes?: any[], error?: string }>
         getNodeDetails: (nodeId: string) => Promise<{ success: boolean, details?: any, error?: string }>
-        getIndexedFilesCount: () => Promise<{ success: boolean, count?: number, error?: string }>
+        getFilesCount: () => Promise<{ success: boolean, count?: number, error?: string }>
         getImages: () => Promise<{ success: boolean, images?: any[], error?: string }>
         getImagesCount: () => Promise<{ success: boolean, count?: number, error?: string }>
       }

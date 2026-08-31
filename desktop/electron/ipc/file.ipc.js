@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { scanFile, scanImage } from "../../services/file_system/scanner.js";
-import { getAllNodes, getNodeDetails, getIndexedFilesCount, getImages, getImagesCount } from "../../services/file_system/file.js";
+import { getAllNodes, getNodeDetails, getFilesCount, getImages, getImagesCount } from "../../services/file_system/file.js";
 
 const GENERATED_DIR_NAMES = new Set([
     "__pycache__", ".cache", ".electron", ".git", ".gradle", ".next",
@@ -194,12 +194,12 @@ export function registerFileIPC() {
         }
     });
 
-    ipcMain.handle("get-indexed-files-count", async () => {
+    ipcMain.handle("get-files-count", async () => {
         try {
-            const count = getIndexedFilesCount();
+            const count = getFilesCount();
             return { success: true, count };
         } catch (error) {
-            console.error("Failed to get indexed files count:", error);
+            console.error("Failed to get files count:", error);
             return { success: false, error: error.message };
         }
     });

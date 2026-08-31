@@ -6,7 +6,6 @@ import {
   Plus,
   MessageSquare,
   Calendar,
-  Share2,
   FileText,
   StickyNote,
   Mic,
@@ -39,10 +38,10 @@ const Sidebar = () => {
   const [scanDone, setScanDone] = useState(false);
   const activeTab = pathname === "/" ? "home" : pathname.split("/")[1] || "home";
 
-  const { data: indexedFilesCount = 0 } = useQuery({
-    queryKey: ["indexed-files-count"],
+  const { data: filesCount = 0 } = useQuery({
+    queryKey: ["files-count"],
     queryFn: async () => {
-      const res = await window.electronAPI?.files?.getIndexedFilesCount?.();
+      const res = await window.electronAPI?.files?.getFilesCount?.();
       return res?.success && typeof res.count === "number" ? res.count : 0;
     },
     staleTime: 1000 * 60,
@@ -59,8 +58,8 @@ const Sidebar = () => {
     gcTime: 1000 * 60 * 5,
   });
 
-  const refreshIndexedFilesCount = () => {
-    queryClient.invalidateQueries({ queryKey: ["indexed-files-count"] });
+  const refreshFilesCount = () => {
+    queryClient.invalidateQueries({ queryKey: ["files-count"] });
     queryClient.invalidateQueries({ queryKey: ["images-count"] });
   };
 
@@ -71,7 +70,7 @@ const Sidebar = () => {
   };
 
   useEffect(() => {
-    let handler: any;
+    let handler: unknown;
     if (window.electronAPI?.files?.onScanProgress) {
       handler = window.electronAPI.files.onScanProgress((data) => {
         setScanProgress(data.progress);
@@ -107,7 +106,7 @@ const Sidebar = () => {
   ];
 
   const memoryTypes: SidebarItemConfig[] = [
-    { id: "files", label: "Files", icon: FileText, count: indexedFilesCount, path: "/files" },
+    { id: "files", label: "Files", icon: FileText, count: filesCount, path: "/files" },
     { id: "notes", label: "Notes", icon: StickyNote, disabled: true },
     { id: "voice", label: "Voice Memos", icon: Mic, disabled: true },
     { id: "images", label: "Images", icon: ImageIcon, count: imagesCount, path: "/images" },
@@ -137,7 +136,7 @@ const Sidebar = () => {
       );
       setScanProgress(100);
       setScanDone(true);
-      refreshIndexedFilesCount();
+      refreshFilesCount();
     } catch (error) {
       console.error("Sync Error:", error);
       setScanProgress(null);
@@ -235,21 +234,21 @@ const Sidebar = () => {
                 <span className="shrink-0">{scanProgress}%</span>
               </div>
               <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                <div 
+                <div
                   className="bg-cyan-400 h-full transition-all duration-300"
                   style={{ width: `${scanProgress}%` }}
                 />
               </div>
             </div>
             {scanDone ? (
-              <button 
+              <button
                 onClick={handleDone}
                 className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors px-2 py-1 rounded hover:bg-cyan-400/10"
               >
                 Done
               </button>
             ) : (
-              <button 
+              <button
                 onClick={handleCancelScan}
                 className="text-xs text-zinc-500 hover:text-red-400 transition-colors px-2 py-1 rounded hover:bg-white/5"
               >
@@ -268,11 +267,11 @@ const Sidebar = () => {
             setOpen(val);
         }}>
           <DialogTrigger asChild>
-            <button 
+            <button
                 disabled={fileLoading}
                 className={cn(
                     "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
-                    fileLoading 
+                    fileLoading
                         ? "text-zinc-600 bg-white/5 cursor-not-allowed"
                         : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
                 )}

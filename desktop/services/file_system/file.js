@@ -9,7 +9,7 @@ const dbDir = path.dirname(DATABASE);
 if (!fs.existsSync(dbDir)) {
     fs.mkdirSync(dbDir, { recursive: true });
 }
- 
+
 const db = new Database(DATABASE);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
@@ -18,20 +18,20 @@ loadSQLiteVec(db);
 db.exec(`
 CREATE TABLE IF NOT EXISTS fs_nodes (
     id              TEXT PRIMARY KEY,
- 
+
     -- identity
     path            TEXT NOT NULL UNIQUE,
     name            TEXT NOT NULL,      -- basename
     extension       TEXT,               -- lowercased, e.g. ".pdf" ".py" ""
     node_type       TEXT NOT NULL,      -- 'file'
     parent_path     TEXT,               -- parent dir path (for tree traversal)
- 
+
     -- disk metadata
     size_bytes      INTEGER,
     created_ts      INTEGER,            -- epoch ms from fs.stat
     modified_ts     INTEGER,            -- epoch ms from fs.stat
     last_accessed_ts INTEGER,
- 
+
     -- indexing state
     index_status    TEXT DEFAULT 'pending',
     -- 'pending'   → not yet processed
@@ -40,14 +40,14 @@ CREATE TABLE IF NOT EXISTS fs_nodes (
     -- 'failed'    → indexing attempted but errored
     indexed_at      INTEGER,            -- epoch ms of last successful index
     chunk_count     INTEGER DEFAULT 0,
- 
+
     -- soft delete — never remove from index
     is_deleted      INTEGER DEFAULT 0,  -- 0 | 1
     deleted_ts      INTEGER,
 
     -- failed reason
     failed_reason   TEXT,
- 
+
     -- housekeeping
     recorded_at     INTEGER DEFAULT (unixepoch('now') * 1000)
 );
@@ -103,34 +103,34 @@ CREATE INDEX IF NOT EXISTS idx_fs_chunks_node_order ON fs_chunks(node_id, chunk_
 CREATE TABLE IF NOT EXISTS fs_node_history (
     id                  TEXT PRIMARY KEY,
     node_id             TEXT NOT NULL REFERENCES fs_nodes(id) ON DELETE CASCADE,
- 
+
     -- snapshot of the OLD state (before the change that triggered this record)
     prev_summary        TEXT,
     prev_embedding      F32_BLOB(384),
- 
+
     -- what the file structure looked like before
     -- JSON array of structural unit names: ["encrypt_packet", "hkdf_expand"]
     -- built from chunk selection_reason + chunk_text first lines
     structural_fingerprint TEXT,
- 
+
     -- how much the content changed: cosine distance between old and new embedding
     -- 0.0 = identical, 1.0 = completely different
     -- only written after the new embedding is generated
     change_magnitude    REAL,
- 
+
     -- context: which session was active during this change
     session_uuid        TEXT,
- 
+
     -- why was this snapshot triggered
     change_trigger      TEXT,
     -- 'semantic_drift'      → embedding distance exceeded threshold
     -- 'size_threshold'      → file size changed > 20%
     -- 'structural_change'   → structural fingerprint changed
     -- 'session_boundary'    → session closed while file had pending changes
- 
+
     captured_at         INTEGER DEFAULT (unixepoch('now') * 1000)
 );
- 
+
 CREATE INDEX IF NOT EXISTS idx_fs_history_node    ON fs_node_history(node_id);
 CREATE INDEX IF NOT EXISTS idx_fs_history_ts      ON fs_node_history(captured_at DESC);
 CREATE INDEX IF NOT EXISTS idx_fs_history_session ON fs_node_history(session_uuid) WHERE session_uuid IS NOT NULL;
@@ -490,11 +490,11 @@ export const getNodeDetails = (nodeId) => {
     return { ...node, metadata, chunks };
 }
 
-export const getIndexedFilesCount = () => {
+export const getFilesCount = () => {
     const row = db.prepare(`
         SELECT COUNT(*) as count
         FROM fs_nodes
-        WHERE index_status = 'indexed' AND is_deleted = 0
+        WHERE is_deleted = 0
     `).get();
     return row ? row.count : 0;
 }

@@ -43,7 +43,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     },
     getAllNodes: () => ipcRenderer.invoke("get-all-nodes"),
     getNodeDetails: (nodeId) => ipcRenderer.invoke("get-node-details", nodeId),
-    getIndexedFilesCount: () => ipcRenderer.invoke("get-indexed-files-count"),
+    getFilesCount: () => ipcRenderer.invoke("get-files-count"),
     getImages: () => ipcRenderer.invoke("get-images"),
     getImagesCount: () => ipcRenderer.invoke("get-images-count"),
   },
