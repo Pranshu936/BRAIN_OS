@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { openSession, closeSession } from "./sessionStore.js";
+import { openSession, closeSession, openSessionChunk } from "./sessionStore.js";
 import { postSession, chunkSession } from "./postSession.js";
 import { FILE_WATCHER_LOG, MEMORY_SESSION } from "../paths.js";
 import { activeApps } from "../app-session/memory.store.js";
@@ -88,6 +88,7 @@ export class SessionDetector {
     this._closing = false;
     this._eventQueue = [];
     this._processingQueue = false;
+    this._chunkPromises = new Set();
   }
 
   onEvent(event) {
@@ -152,6 +153,7 @@ export class SessionDetector {
     };
     this._currentChunkIndex = this._currentSession.chunks.length;
     this._currentSession.chunks.push(this._currentChunk);
+    openSessionChunk(this._currentSession.id, this._currentChunkIndex, startedAt);
     writeSessionFile(this._currentSession);
     this._startChunkTimer();
   }
@@ -208,8 +210,12 @@ export class SessionDetector {
 
     if (closedChunk.events.length > 0 && closedChunk.reason !== "shutdown") {
       // Process chunk asynchronously to avoid blocking the detector
-      chunkSession(this._currentSession.sessionFilePath, chunkIndex)
-        .catch(err => console.error("[Session] chunkSession failed:", err.message));
+      const p = chunkSession(this._currentSession.sessionFilePath, chunkIndex)
+        .catch(err => console.error("[Session] chunkSession failed:", err.message))
+        .finally(() => {
+          this._chunkPromises?.delete(p);
+        });
+      this._chunkPromises?.add(p);
     }
   }
 
@@ -219,6 +225,10 @@ export class SessionDetector {
 
     if (this._currentChunk) {
       this._closeChunk(reason);
+    }
+
+    if (this._chunkPromises && this._chunkPromises.size > 0) {
+      await Promise.allSettled(Array.from(this._chunkPromises));
     }
 
     const drained = await waitForFileWatcherLogToDrain();

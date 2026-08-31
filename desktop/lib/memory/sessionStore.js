@@ -104,15 +104,32 @@ export const updateSessionSummary = (sessionId, data) => {
     });
 }
 
-export const addSessionChunk = (sessionId, chunk) => {
+export const openSessionChunk = (sessionId, chunkIndex, startedAt) => {
     const stmt = db.prepare(`
-        INSERT INTO session_chunks (session_id, chunk_index, started_at, ended_at, duration_ms, type, dominant_app, dominant_dir, title, summary, embedding, importance)
-        VALUES (@session_id, @chunk_index, @started_at, @ended_at, @duration_ms, @type, @dominant_app, @dominant_dir, @title, @summary, @embedding, @importance)
+        INSERT INTO session_chunks (session_id, chunk_index, started_at)
+        VALUES (?, ?, ?)
     `);
-    stmt.run({
+    stmt.run(sessionId, chunkIndex, startedAt);
+}
+
+export const updateSessionChunk = (sessionId, chunk) => {
+    let stmt = db.prepare(`
+        UPDATE session_chunks
+        SET ended_at = @ended_at,
+            duration_ms = @duration_ms,
+            type = @type,
+            dominant_app = @dominant_app,
+            dominant_dir = @dominant_dir,
+            title = @title,
+            summary = @summary,
+            embedding = @embedding,
+            importance = @importance
+        WHERE session_id = @session_id AND chunk_index = @chunk_index
+    `);
+    
+    const info = stmt.run({
         session_id: sessionId,
         chunk_index: chunk.chunkIndex,
-        started_at: chunk.startedAt,
         ended_at: chunk.endedAt,
         duration_ms: chunk.endedAt - chunk.startedAt,
         type: chunk.type ?? null,
@@ -123,6 +140,27 @@ export const addSessionChunk = (sessionId, chunk) => {
         embedding: chunk.embedding ?? null,
         importance: chunk.importance ?? 0.5
     });
+
+    if (info.changes === 0) {
+        stmt = db.prepare(`
+            INSERT INTO session_chunks (session_id, chunk_index, started_at, ended_at, duration_ms, type, dominant_app, dominant_dir, title, summary, embedding, importance)
+            VALUES (@session_id, @chunk_index, @started_at, @ended_at, @duration_ms, @type, @dominant_app, @dominant_dir, @title, @summary, @embedding, @importance)
+        `);
+        stmt.run({
+            session_id: sessionId,
+            chunk_index: chunk.chunkIndex,
+            started_at: chunk.startedAt,
+            ended_at: chunk.endedAt,
+            duration_ms: chunk.endedAt - chunk.startedAt,
+            type: chunk.type ?? null,
+            dominant_app: chunk.dominantApp ?? null,
+            dominant_dir: chunk.dominantDir ?? null,
+            title: chunk.title ?? null,
+            summary: chunk.summary ?? null,
+            embedding: chunk.embedding ?? null,
+            importance: chunk.importance ?? 0.5
+        });
+    }
 }
 
 export const getAllSessions = () => {
@@ -146,7 +184,7 @@ export const getMemoryTimelineEntries = () => {
             title,
             summary,
             importance,
-            'processed' AS status
+            CASE WHEN summary IS NULL THEN 'open' ELSE 'processed' END AS status
         FROM session_chunks
 
         UNION ALL

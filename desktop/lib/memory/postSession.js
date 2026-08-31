@@ -3,7 +3,7 @@ import fs from "fs";
 import { getFile, getLastHistory } from "../../services/file_system/file.js";
 import { backendRequest } from "../BackendRequest.js";
 import { TRASH } from "../paths.js";
-import { updateSessionSummary, addSessionChunk } from "./sessionStore.js";
+import { updateSessionSummary, updateSessionChunk } from "./sessionStore.js";
 
 const REQUEST_TIMEOUT_MS = 60_000;
 
@@ -139,7 +139,7 @@ export async function chunkSession(sessionOrPath, chunkIndex) {
 
         const importanceValue = typeof importance === "number" ? importance : parseFloat(importance) || 0.5;
 
-        addSessionChunk(sessionId, {
+        updateSessionChunk(sessionId, {
             chunkIndex,
             startedAt: chunk.startedAt,
             endedAt: chunk.endedAt,
@@ -169,7 +169,28 @@ export async function chunkSession(sessionOrPath, chunkIndex) {
 }
 
 export const postSession = async (sessionFilePath) => {
-    const sessionObj = getSessionPayload(sessionFilePath);
+    let sessionObj = getSessionPayload(sessionFilePath);
+
+    // Process any chunks that lack a summary (e.g. from shutdown or failed processing)
+    if (sessionObj.chunks && sessionObj.chunks.length > 0) {
+        let needsRefresh = false;
+        for (let i = 0; i < sessionObj.chunks.length; i++) {
+            const chunk = sessionObj.chunks[i];
+            if (!chunk.summary && chunk.events && chunk.events.length > 0) {
+                console.log(`[Memory] Processing missing chunk ${i} before session post`);
+                try {
+                    await chunkSession(sessionFilePath, i);
+                    needsRefresh = true;
+                } catch (err) {
+                    console.error(`[Memory] Failed to process chunk ${i}:`, err.message);
+                }
+            }
+        }
+        if (needsRefresh) {
+            sessionObj = getSessionPayload(sessionFilePath);
+        }
+    }
+
     const chunksPayload = (sessionObj.chunks || []).map((chunk) => ({
         title: chunk.title || "Untitled activity",
         chunkType: chunk.chunkType || "mixed",
@@ -205,7 +226,7 @@ export const postSession = async (sessionFilePath) => {
             throw new Error(`HTTP ${response.status} ${response.statusText}${detail}`);
         }
 
-        const { summary, embedding } = body;
+        const { title, summary, importance, embedding } = body;
 
         let embeddingVec = null;
         if (Array.isArray(embedding) && embedding.length > 0) {
@@ -221,10 +242,10 @@ export const postSession = async (sessionFilePath) => {
             sessionType: sessionObj.sessionType || null,
             dominantApp: sessionObj.dominantApp || null,
             dominantDir: sessionObj.dominantDir || null,
-            title: sessionObj.title || null,
+            title: title || sessionObj.title || null,
             summary: summary ?? null,
             embedding: embeddingVec,
-            importance: 0.5
+            importance: typeof importance === "number" ? importance : 0.5
         });
 
         markSessionFile(sessionFilePath, { status: "closed", summary: summary ?? null });
