@@ -1,18 +1,7 @@
 import { ipcMain, shell } from "electron";
-import { backendRequest } from "../../lib/BackendRequest.js";
 import { answerQuery } from "../../lib/ai_pipeline/pipeline.js";
 
 export function registerSemanticIPC() {
-    ipcMain.handle("backend:semantic-insert", async (_, notes) => {
-        try {
-            const data = await backendRequest("/api/v1/semantic-analyzer/insert", "POST", { notes });
-            const json = await data.json();
-            return json;
-        } catch (err) {
-            return { success: false, error: err.message };
-        }
-    });
-
     ipcMain.handle("backend:semantic-search", async (_, query) => {
         try {
             return await answerQuery(query);
@@ -46,7 +35,6 @@ export function registerSemanticIPC() {
             // { success, answer: AnswerPayload, confidence, intent, strategy, time_range, plan_source }
             // Return it directly; do NOT nest it under another `answer` key.
             const response = await answerQuery(query);
-            console.log("Pipeline response:", response);
             if (response.success) {
                 return response;
             }

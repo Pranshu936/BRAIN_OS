@@ -47,8 +47,6 @@ export async function execute(plan, db) {
 
     const candidates = hydrate(db, fused.slice(0, HYDRATE_TOP_K), plan);
 
-    console.log("Executor output:", { candidates, confidence, plan });
-
     return {
         candidates,
         confidence,
@@ -221,10 +219,14 @@ function keywordSearch(db, plan) {
 async function semanticSearch(db, query) {
     let embedding;
     try {
-        const res = await backendRequest("/file-system/embed", "POST", { text: query });
+        const res = await backendRequest("/file-system/chunks-embed", "POST", { chunks: [query] });
         if (!res.ok) return { name: "semantic", results: [] };
         const raw = await res.json();
-        embedding = Array.isArray(raw[0]) ? raw[0] : raw;
+        const embeddings = raw.embeddings ?? raw;
+        embedding = Array.isArray(embeddings?.[0]) ? embeddings[0] : embeddings;
+        if (!Array.isArray(embedding) || embedding.length === 0) {
+            return { name: "semantic", results: [] };
+        }
     } catch {
         return { name: "semantic", results: [] };
     }

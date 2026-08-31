@@ -8,7 +8,9 @@ import {
     BarChart3,
     PencilLine,
     Clock,
-    MoreHorizontal
+    MoreHorizontal,
+    Code2,
+    Globe2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +20,7 @@ interface TimelineItem {
     time: string;
     timestamp: string;
     description: string;
-    icon: React.ReactNode;
+    iconKey: "coding" | "browsing" | "writing" | "mixed" | string;
     iconBg: string;
     type?: "pdf" | "doc" | string;
     footer?: string;
@@ -31,69 +33,21 @@ interface TimelineGroup {
     items: TimelineItem[];
 }
 
-const timelineGroups: TimelineGroup[] = [
-    {
-        label: "TODAY",
-        items: [
-            {
-                id: "1",
-                title: "Project Alpha Proposal",
-                time: "2 hours ago",
-                timestamp: "10:42 AM",
-                description: "Synthesized strategy for the autonomous node deployment. Key metrics include 40% reduction in latency and improved neural throughput.",
-                type: "pdf",
-                icon: <FileText className="w-5 h-5 text-cyan-400" />,
-                iconBg: "bg-cyan-500/10",
-                footer: "Modified by Assistant-4",
-                isActive: true,
-            },
-            {
-                id: "2",
-                title: "Morning Reflection",
-                time: "5 hours ago",
-                timestamp: "08:15 AM",
-                description: "Audio transcription: Thoughts on the scalability of the current knowledge graph and potential bottlenecks in the inference engine.",
-                icon: <Mic className="w-5 h-5 text-emerald-400" />,
-                iconBg: "bg-emerald-500/10",
-            },
-        ],
-    },
-    {
-        label: "YESTERDAY",
-        items: [
-            {
-                id: "3",
-                title: "Market Research Insights",
-                time: "Yesterday",
-                timestamp: "04:30 PM",
-                description: "Detailed analysis of competitor neural architectures and their adoption rates in the APAC region.",
-                icon: <BarChart3 className="w-5 h-5 text-blue-400" />,
-                iconBg: "bg-blue-500/10",
-                previews: ["/chart-thumb.png", "/map-thumb.png"],
-            },
-        ],
-    },
-    {
-        label: "THIS WEEK",
-        items: [
-            {
-                id: "4",
-                title: "Architecture Brainstorming",
-                time: "Oct 24",
-                timestamp: "11:20 AM",
-                description: "Initial notes on implementing the \"Silent Intelligence\" protocol across multi-user environments without compromising privacy.",
-                icon: <PencilLine className="w-5 h-5 text-teal-400" />,
-                iconBg: "bg-teal-500/10",
-            },
-        ],
-    },
-];
+const getTimelineIcon = (iconKey: TimelineItem["iconKey"]) => {
+    if (iconKey === "coding") return <Code2 className="w-5 h-5 text-cyan-400" />;
+    if (iconKey === "browsing") return <Globe2 className="w-5 h-5 text-blue-400" />;
+    if (iconKey === "writing") return <PencilLine className="w-5 h-5 text-teal-400" />;
+    if (iconKey === "analysis") return <BarChart3 className="w-5 h-5 text-blue-400" />;
+    if (iconKey === "audio") return <Mic className="w-5 h-5 text-emerald-400" />;
+
+    return <FileText className="w-5 h-5 text-emerald-400" />;
+};
 
 export default function TimelinePage() {
 
     const { data, isPending } = useQuery({
         queryKey: ["sessions"],
-        queryFn: () => window.electronAPI.sessions.getAll(),
+        queryFn: () => window.electronAPI.sessions.memoryTimeline(),
         staleTime: 1000 * 60 * 5,
         gcTime: 1000 * 60 * 10,
     })
@@ -106,17 +60,23 @@ export default function TimelinePage() {
         );
     }
 
-    if (data?.success && data.error) {
+    if (data?.success === false) {
         return (
             <div> Something went wrong while fetching sessions </div>
         )
     }
 
-    console.log("data from query", data?.data);
+    const timelineGroups = data?.data ?? [];
 
     return (
         <div className="flex-1 flex flex-col overflow-y-scroll bg-[#0a0c10] text-zinc-400 p-10 font-sans selection:bg-cyan-500/30">
             <div className="max-w-6xl mx-auto space-y-16 mb-20">
+                {timelineGroups.length === 0 && (
+                    <div className="rounded-[24px] border border-white/5 bg-[#0a0a0a]/40 p-7 text-sm text-zinc-500">
+                        No memory sessions yet.
+                    </div>
+                )}
+
                 {timelineGroups.map((group) => (
                     <section key={group.label} className="space-y-8">
                         <h3 className="text-[10px] tracking-[0.4em] font-bold text-zinc-700 uppercase ml-4">
@@ -143,7 +103,7 @@ export default function TimelinePage() {
                                         <div className="flex items-start justify-between mb-5">
                                             <div className="flex items-center gap-4">
                                                 <div className={cn("p-2.5 rounded-xl flex items-center justify-center", item.iconBg)}>
-                                                    {item.icon}
+                                                    {getTimelineIcon(item.iconKey)}
                                                 </div>
                                                 <div>
                                                     <h4 className="text-zinc-100 font-semibold text-lg tracking-tight">

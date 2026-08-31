@@ -102,6 +102,16 @@ def memory_chunk_summarize(req: MemoryChunkRequest):
         )
         return JSONResponse(status_code=200, content=success_res.to_dict())
 
+    except ValueError as e:
+        # Handle missing API key or configuration errors
+        error_res = ErrorState(
+            success=False,
+            message=str(e),
+            status_code=500,
+            details=str(e),
+        )
+        logger.error(f"Configuration error in memory_chunk_summarize: {e}")
+        return JSONResponse(status_code=500, content=error_res.to_dict())
     except Exception as e:
         error_res = ErrorState(
             success=False,
@@ -109,6 +119,7 @@ def memory_chunk_summarize(req: MemoryChunkRequest):
             status_code=500,
             details=str(e),
         )
+        logger.error(f"Error in memory_chunk_summarize: {e}", exc_info=True)
         return JSONResponse(status_code=500, content=error_res.to_dict())
 
 
@@ -176,6 +187,16 @@ def memory_session_summarize(req: MemorySessionRequest):
         )
         return JSONResponse(status_code=200, content=success_res.to_dict())
 
+    except ValueError as e:
+        # Handle missing API key or configuration errors
+        error_res = ErrorState(
+            success=False,
+            message=str(e),
+            status_code=500,
+            details=str(e),
+        )
+        logger.error(f"Configuration error in memory_session_summarize: {e}")
+        return JSONResponse(status_code=500, content=error_res.to_dict())
     except Exception as e:
         error_res = ErrorState(
             success=False,
@@ -183,4 +204,5 @@ def memory_session_summarize(req: MemorySessionRequest):
             status_code=500,
             details=str(e),
         )
+        logger.error(f"Error in memory_session_summarize: {e}", exc_info=True)
         return JSONResponse(status_code=500, content=error_res.to_dict())

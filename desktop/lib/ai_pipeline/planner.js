@@ -1,102 +1,5 @@
 import { backendRequest } from "../BackendRequest.js";
 
-// ---------------------------------------------------------------------------
-// Full schema context sent to the planner LLM so it knows exactly what
-// columns and tables are queryable. Kept minimal-prose so it doesn't bloat
-// the prompt — tables + columns only.
-// ---------------------------------------------------------------------------
-const SCHEMA_CONTEXT = `
-TABLES AND COLUMNS (SQLite):
-
-fs_nodes          — one row per file
-  id, path, name, extension, node_type, parent_path,
-  size_bytes, created_ts, modified_ts, last_accessed_ts,
-  index_status, indexed_at, chunk_count,
-  is_deleted (0|1), deleted_ts, failed_reason, recorded_at
-
-fs_metadata       — LLM summary + 384-dim embedding per file
-  id, node_id, summary, embedding, updated_at
-
-fs_chunks         — content chunks per file (≤500 chars each)
-  id, node_id, chunk_index, chunk_text, char_offset,
-  importance_score, selection_reason, embedding, created_at
-
-fs_node_history   — snapshot of a file before a significant change
-  id, node_id, prev_summary, prev_embedding, structural_fingerprint,
-  change_magnitude, session_uuid, change_trigger, captured_at
-
-sessions          — recorded work sessions
-  id, started_at, ended_at, duration_ms,
-  session_type ('coding'|'browsing'|'writing'|'mixed'),
-  dominant_app, dominant_dir, title, summary, embedding,
-  importance, status, prev_session_id
-
-terminal_events   — shell commands captured during sessions
-  id, command, exit_code, cwd, timestamp_ms, recorded_at, user_id
-
-browser_events    — browser tab visits captured during sessions
-  id, title, url, description, text, duration,
-  selected, timestamp_ms, recorded_at
-
-FTS VIRTUAL TABLES:
-  fs_nodes_fts    — indexes: path, name, extension, summary
-  fs_content_fts  — indexes: path, name, chunk_text
-`.trim();
-
-// ---------------------------------------------------------------------------
-// System prompt for the planner LLM.
-// It must return ONLY valid JSON — no prose, no markdown fences.
-// ---------------------------------------------------------------------------
-const PLANNER_SYSTEM_PROMPT = `
-You are a query planner for a personal OS memory search engine.
-Your job is to analyse the user's natural-language query and output a
-structured retrieval plan as a single JSON object.
-
-You have access to the following database schema:
-${SCHEMA_CONTEXT}
-
-OUTPUT FORMAT — return ONLY this JSON object, nothing else:
-{
-  "intent": "<find_file|recall_activity|topic_search|summarise_file>",
-  "strategy": "<keyword|semantic|hybrid|activity_log|structural>",
-  "time_range": null | { "from_ms": <epoch ms>, "to_ms": <epoch ms>, "label": "<human label>" },
-  "keywords": ["<term>", ...],
-  "semantic_query": "<rewritten query optimised for embedding similarity>",
-  "filters": {
-    "extension": null | "<.ts|.py|.pdf|...>",
-    "dir": null | "<directory fragment>",
-    "session_type": null | "<coding|browsing|writing|mixed>",
-    "app": null | "<app name fragment>",
-    "include_deleted": false
-  },
-  "confidence_hint": "<high|medium|low>"
-}
-
-RULES:
-- intent: 'recall_activity' when user asks what they were doing, worked on,
-  or any time-based question. 'find_file' when they want a specific file.
-  'topic_search' for general concept searches. 'summarise_file' when they
-  want the contents of a known file explained.
-- strategy: 'activity_log' when intent=recall_activity OR time_range is set.
-  'structural' when a clear filename/path/extension is in the query.
-  'keyword' for technical terms with exact spellings. 'semantic' for vague
-  concepts. 'hybrid' for everything else.
-- keywords: expand synonyms yourself. E.g. "auth" → ["auth","login","jwt",
-  "oauth","token"]. Max 15 terms.
-- semantic_query: rewrite to be concrete and noun-heavy, drop stop words.
-- time_range: resolve relative expressions against NOW = ${new Date().toISOString()}.
-  'yesterday' → previous calendar day in ms. 'last week' → Mon–Sun of
-  previous week. 'this morning' → today 00:00–12:00. Use epoch ms (integers).
-  Return null if no time signal.
-- confidence_hint: 'high' if the query is specific and unambiguous,
-  'medium' if partially clear, 'low' if vague or very short.
-- Return ONLY the JSON. No explanation, no markdown, no code fences.
-`.trim();
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
 /**
  * Calls the LLM via backendRequest and returns a validated retrieval plan.
  * Falls back to a locally-derived plan if the LLM call fails.
@@ -109,17 +12,16 @@ export async function planQuery(query) {
     if (!normalized) return fallbackPlan(normalized, "empty query");
 
     try {
-        const res = await backendRequest("/file-system/plan", "POST", {
-            system: PLANNER_SYSTEM_PROMPT,
-            message: normalized,
+        const res = await backendRequest("/brain/plan", "POST", {
+            prompt: normalized,
         });
 
         if (!res.ok) return fallbackPlan(normalized, `backend ${res.status}`);
 
         const raw = await res.json();
 
-        // backendRequest returns the LLM text in raw.answer or raw.text
-        const text = raw.answer ?? raw.text ?? "";
+        // The planner route returns the LLM text in raw.plan.
+        const text = raw.plan ?? "";
         const plan = parsePlannerResponse(text);
         if (!plan) return fallbackPlan(normalized, "parse failed");
 

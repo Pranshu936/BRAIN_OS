@@ -95,13 +95,25 @@ export async function chunkSession(sessionOrPath, chunkIndex) {
 
     markSessionFile(filePath, { status: "processing", processingStartedAt: Date.now() });
 
-    const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Summary backend request timed out")), REQUEST_TIMEOUT_MS)
-    );
+    let timeoutId;
+    const timeoutPromise = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error("Summary backend request timed out")), REQUEST_TIMEOUT_MS);
+    });
 
     try {
-        const fetchPromise = backendRequest("/session/summary", "POST", { session: events });
+        const fetchPromise = backendRequest("/timeline/chunk", "POST", {
+            id: chunk.id,
+            started_at: chunk.startedAt,
+            events,
+            dirs: chunk.dirs ?? [],
+            files: chunk.files ?? [],
+            apps: chunk.apps ?? [],
+            ended_at: chunk.endedAt ?? null,
+            reason: chunk.reason ?? null,
+            dominant_dir: chunk.dominantDir ?? null,
+        });
         const response = await Promise.race([fetchPromise, timeoutPromise]);
+        clearTimeout(timeoutId);
 
         const bodyText = await response.text();
         let body = {};
@@ -142,10 +154,14 @@ export async function chunkSession(sessionOrPath, chunkIndex) {
 
         writeChunkResultToFile(filePath, chunkIndex, {
             title: title ?? null,
-            summary: summary ?? null
+            chunkType: chunkType ?? null,
+            importance: importanceValue,
+            summary: summary ?? null,
+            embedding: Array.isArray(embedding) ? embedding : null,
         });
 
     } catch (error) {
+        clearTimeout(timeoutId);
         markSessionFile(filePath, { status: "closed", processingError: error.message });
         console.error("[Memory] Summary failed:", error);
         throw error;
@@ -155,19 +171,24 @@ export async function chunkSession(sessionOrPath, chunkIndex) {
 export const postSession = async (sessionFilePath) => {
     const sessionObj = getSessionPayload(sessionFilePath);
     const chunksPayload = (sessionObj.chunks || []).map((chunk) => ({
-        type: "MODIFIED",
-        name: `[Sub-session summary]: ${chunk.title || ''} - ${chunk.summary || ''}`
+        title: chunk.title || "Untitled activity",
+        chunkType: chunk.chunkType || "mixed",
+        importance: typeof chunk.importance === "number" ? chunk.importance : 0.5,
+        summary: chunk.summary || "No summary available.",
+        embedding: Array.isArray(chunk.embedding) ? chunk.embedding : [],
     }));
 
     markSessionFile(sessionFilePath, { status: "processing", processingStartedAt: Date.now() });
 
-    const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Summary backend request timed out")), REQUEST_TIMEOUT_MS)
-    );
+    let timeoutId;
+    const timeoutPromise = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error("Summary backend request timed out")), REQUEST_TIMEOUT_MS);
+    });
 
     try {
-        const fetchPromise = backendRequest("/session/summary", "POST", { session: chunksPayload });
+        const fetchPromise = backendRequest("/timeline/session", "POST", { chunks: chunksPayload });
         const response = await Promise.race([fetchPromise, timeoutPromise]);
+        clearTimeout(timeoutId);
 
         const bodyText = await response.text();
         let body = {};
@@ -210,6 +231,7 @@ export const postSession = async (sessionFilePath) => {
 
         trashSessionFile(sessionFilePath);
     } catch (error) {
+        clearTimeout(timeoutId);
         markSessionFile(sessionFilePath, { status: "closed", processingError: error.message });
         console.error("[Memory] Session summary failed:", error);
         throw error;

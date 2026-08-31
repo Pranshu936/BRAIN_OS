@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { scanFile, scanImage } from "../../services/file_system/scanner.js";
-import { getAllNodes, getNodeDetails, getIndexedFilesCount } from "../../services/file_system/file.js";
+import { getAllNodes, getNodeDetails, getFilesCount, getImages, getImagesCount } from "../../services/file_system/file.js";
 
 const GENERATED_DIR_NAMES = new Set([
     "__pycache__", ".cache", ".electron", ".git", ".gradle", ".next",
@@ -166,8 +166,7 @@ export function registerFileIPC() {
     });
 
     ipcMain.handle("open-file", async (_event, filePath) => {
-        const dir = path.dirname(filePath);
-        const errorMessage = await shell.openPath(dir);
+        const errorMessage = await shell.openPath(filePath);
 
         if (errorMessage) {
             return { success: false, error: errorMessage };
@@ -195,12 +194,32 @@ export function registerFileIPC() {
         }
     });
 
-    ipcMain.handle("get-indexed-files-count", async () => {
+    ipcMain.handle("get-files-count", async () => {
         try {
-            const count = getIndexedFilesCount();
+            const count = getFilesCount();
             return { success: true, count };
         } catch (error) {
-            console.error("Failed to get indexed files count:", error);
+            console.error("Failed to get files count:", error);
+            return { success: false, error: error.message };
+        }
+    });
+
+    ipcMain.handle("get-images", async () => {
+        try {
+            const images = getImages();
+            return { success: true, images };
+        } catch (error) {
+            console.error("Failed to get images:", error);
+            return { success: false, error: error.message };
+        }
+    });
+
+    ipcMain.handle("get-images-count", async () => {
+        try {
+            const count = getImagesCount();
+            return { success: true, count };
+        } catch (error) {
+            console.error("Failed to get images count:", error);
             return { success: false, error: error.message };
         }
     });

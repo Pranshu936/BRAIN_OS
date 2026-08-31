@@ -18,20 +18,20 @@ loadSQLiteVec(db);
 db.exec(`
 CREATE TABLE IF NOT EXISTS fs_nodes (
     id              TEXT PRIMARY KEY,
- 
+
     -- identity
     path            TEXT NOT NULL UNIQUE,
     name            TEXT NOT NULL,      -- basename
     extension       TEXT,               -- lowercased, e.g. ".pdf" ".py" ""
     node_type       TEXT NOT NULL,      -- 'file' | 'dir'
     parent_path     TEXT,               -- parent dir path (for tree traversal)
- 
+
     -- disk metadata
     size_bytes      INTEGER,
     created_ts      INTEGER,            -- epoch ms from fs.stat
     modified_ts     INTEGER,            -- epoch ms from fs.stat
     last_accessed_ts INTEGER,
- 
+
     -- indexing state
     index_status    TEXT DEFAULT 'pending',
     -- 'pending'   → not yet processed
@@ -40,14 +40,14 @@ CREATE TABLE IF NOT EXISTS fs_nodes (
     -- 'failed'    → indexing attempted but errored
     indexed_at      INTEGER,            -- epoch ms of last successful index
     chunk_count     INTEGER DEFAULT 0,
- 
+
     -- soft delete — never remove from index
     is_deleted      INTEGER DEFAULT 0,  -- 0 | 1
     deleted_ts      INTEGER,
 
     -- failed reason
     failed_reason   TEXT,
- 
+
     -- housekeeping
     recorded_at     INTEGER DEFAULT (unixepoch('now') * 1000)
 );
@@ -202,8 +202,8 @@ export const getChunks = (fileId) => {
 
 export const getAllNodes = () => {
     const select = db.prepare(`
-        SELECT 
-            n.id, n.path, n.name, n.extension, n.parent_path, n.size_bytes, 
+        SELECT
+            n.id, n.path, n.name, n.extension, n.parent_path, n.size_bytes,
             n.created_ts, n.modified_ts, n.index_status, n.chunk_count, n.failed_reason,
             m.summary
         FROM fs_nodes n
@@ -221,7 +221,26 @@ export const getNodeDetails = (nodeId) => {
     return { ...node, metadata, chunks };
 }
 
-export const getIndexedFilesCount = () => {
-    const row = db.prepare(`SELECT COUNT(*) as count FROM fs_nodes WHERE index_status = 'indexed' AND is_deleted = 0`).get();
+export const getFilesCount = () => {
+    const row = db.prepare(`SELECT COUNT(*) as count FROM fs_nodes WHERE is_deleted = 0`).get();
+    return row ? row.count : 0;
+}
+
+export const getImages = () => {
+    const select = db.prepare(`
+        SELECT *
+        FROM fs_nodes
+        WHERE extension IN ('.png', '.jpg', '.jpeg') AND is_deleted = 0
+        ORDER BY created_ts DESC
+    `);
+    return select.all();
+}
+
+export const getImagesCount = () => {
+    const row = db.prepare(`
+        SELECT COUNT(*) as count
+        FROM fs_nodes
+        WHERE extension IN ('.png', '.jpg', '.jpeg') AND is_deleted = 0
+    `).get();
     return row ? row.count : 0;
 }

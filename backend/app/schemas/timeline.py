@@ -14,7 +14,7 @@ class AppActivity(BaseModel):
     title: str
     started_at: int = Field(alias="startedAt")
     focus_time: int = Field(alias="focusTime")
-    state: Literal["FOCUSED", "CLOSED"]
+    state: Literal["FOCUSED", "CLOSED", "BACKGROUND"]
     ended_at: Optional[int] = Field(default=None, alias="endedAt")
     duration_seconds: Optional[int] = Field(default=None, alias="durationSeconds")
 
