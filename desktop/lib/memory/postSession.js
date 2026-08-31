@@ -103,14 +103,14 @@ export async function chunkSession(sessionOrPath, chunkIndex) {
     try {
         const fetchPromise = backendRequest("/timeline/chunk", "POST", {
             id: chunk.id,
-            startedAt: chunk.startedAt,
+            started_at: chunk.startedAt,
             events,
             dirs: chunk.dirs ?? [],
             files: chunk.files ?? [],
             apps: chunk.apps ?? [],
-            endedAt: chunk.endedAt ?? null,
+            ended_at: chunk.endedAt ?? null,
             reason: chunk.reason ?? null,
-            dominantDir: chunk.dominantDir ?? null,
+            dominant_dir: chunk.dominantDir ?? null,
         });
         const response = await Promise.race([fetchPromise, timeoutPromise]);
         clearTimeout(timeoutId);

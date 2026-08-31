@@ -35,7 +35,6 @@ export function registerSemanticIPC() {
             // { success, answer: AnswerPayload, confidence, intent, strategy, time_range, plan_source }
             // Return it directly; do NOT nest it under another `answer` key.
             const response = await answerQuery(query);
-            console.log("Pipeline response:", response);
             if (response.success) {
                 return response;
             }

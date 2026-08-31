@@ -341,7 +341,7 @@ function ParagraphBlock({ text, refs, references, onChipAction }: ParagraphBlock
   return (
     <div className="mb-6">
       {/* Prose with inline chips */}
-      <p className="text-zinc-200 text-base leading-relaxed">
+      <div className="text-zinc-200 text-base leading-relaxed">
         {segments.map((seg, i) =>
           seg.type === "text" ? (
             <span key={i}>{seg.content}</span>
@@ -355,7 +355,7 @@ function ParagraphBlock({ text, refs, references, onChipAction }: ParagraphBlock
             />
           )
         )}
-      </p>
+      </div>
 
       {/* Footer chips */}
       {footerRefs.length > 0 && (
@@ -419,10 +419,21 @@ export default function SearchResults({ response, intent, strategy, timeRange }:
     switch (ref.type) {
       case "file":
         try {
-          await navigator.clipboard.writeText((ref as any).path ?? "");
-          show("Path copied!");
+          const filePath = ref.path ?? "";
+          if (!filePath) {
+            show("No file path available");
+            break;
+          }
+
+          const result = await window.electronAPI.files.open(filePath);
+          if (!result.success) {
+            show(result.error ?? "Could not open file");
+            break;
+          }
+
+          show("Opening file...");
         } catch {
-          show("Could not copy path");
+          show("Could not open file");
         }
         break;
       case "session":

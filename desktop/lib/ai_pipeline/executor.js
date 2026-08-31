@@ -47,8 +47,6 @@ export async function execute(plan, db) {
 
     const candidates = hydrate(db, fused.slice(0, HYDRATE_TOP_K), plan);
 
-    console.log("Executor output:", { candidates, confidence, plan });
-
     return {
         candidates,
         confidence,
