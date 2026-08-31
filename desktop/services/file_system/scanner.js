@@ -258,26 +258,31 @@ async function _reindexFile(filePath, nodeId, options = {}) {
 }
 
 async function _embedChunks(filePath, chunks) {
-    const embeddings = [];
-    for (const chunk of chunks) {
-        try {
-            const res = await backendRequest("/file-system/embed", "POST", {
-                text: chunk.text,
-            });
-            if (!res.ok) {
-                console.warn(`[scanner] Embed failed (${res.status}) for chunk in ${filePath}`);
-                embeddings.push(null);
-                continue;
-            }
-            const raw       = await res.json();
-            const embedding = Array.isArray(raw[0]) ? raw[0] : raw;
-            embeddings.push(embedding);
-        } catch (err) {
-            console.warn(`[scanner] Chunk embed error for ${filePath}:`, err.message);
-            embeddings.push(null);
+    if (!chunks.length) return [];
+
+    try {
+        const res = await backendRequest("/file-system/chunks-embed", "POST", {
+            chunks: chunks.map((chunk) => chunk.text),
+        });
+        if (!res.ok) {
+            console.warn(`[scanner] Batch embed failed (${res.status}) for ${filePath}`);
+            return Array(chunks.length).fill(null);
         }
+
+        const raw = await res.json();
+        const embeddings = raw.embeddings;
+        if (!Array.isArray(embeddings)) {
+            console.warn(`[scanner] Batch embed returned an invalid response for ${filePath}`);
+            return Array(chunks.length).fill(null);
+        }
+
+        return chunks.map((_, index) => (
+            Array.isArray(embeddings[index]) ? embeddings[index] : null
+        ));
+    } catch (err) {
+        console.warn(`[scanner] Batch embed error for ${filePath}:`, err.message);
+        return Array(chunks.length).fill(null);
     }
-    return embeddings;
 }
 
 async function _generateSummary(filePath, chunks) {
@@ -304,6 +309,10 @@ async function _generateSummary(filePath, chunks) {
         const embeddingFlat  = Array.isArray(data.embedding?.[0])
             ? data.embedding[0]
             : data.embedding;
+        if (typeof data.summary !== "string" || !Array.isArray(embeddingFlat) || embeddingFlat.length === 0) {
+            console.warn(`[scanner] Summary returned an invalid response for ${filePath}`);
+            return { error: "Summary response did not contain a summary and embedding" };
+        }
         return { summary: data.summary, embedding: embeddingFlat };
     } catch (err) {
         console.warn(`[scanner] Summary error for ${filePath}:`, err.message);

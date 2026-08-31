@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
   MessageSquare,
@@ -29,33 +30,45 @@ import { useRouter, usePathname } from "next/navigation";
 const Sidebar = () => {
   const router = useRouter();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState("");
   const [fileLoading, setFileLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [scanProgress, setScanProgress] = useState<number | null>(null);
   const [currentScanFile, setCurrentScanFile] = useState<string>("");
   const [scanDone, setScanDone] = useState(false);
-  const [indexedFilesCount, setIndexedFilesCount] = useState<number>(0);
+  const activeTab = pathname === "/" ? "home" : pathname.split("/")[1] || "home";
 
-  const fetchIndexedFilesCount = async () => {
-    if (window.electronAPI?.files?.getIndexedFilesCount) {
-      const res = await window.electronAPI.files.getIndexedFilesCount();
-      if (res.success && res.count !== undefined) {
-        setIndexedFilesCount(res.count);
-      }
-    }
+  const { data: indexedFilesCount = 0 } = useQuery({
+    queryKey: ["indexed-files-count"],
+    queryFn: async () => {
+      const res = await window.electronAPI?.files?.getIndexedFilesCount?.();
+      return res?.success && typeof res.count === "number" ? res.count : 0;
+    },
+    staleTime: 1000 * 60,
+    gcTime: 1000 * 60 * 5,
+  });
+
+  const { data: imagesCount = 0 } = useQuery({
+    queryKey: ["images-count"],
+    queryFn: async () => {
+      const res = await window.electronAPI?.files?.getImagesCount?.();
+      return res?.success && typeof res.count === "number" ? res.count : 0;
+    },
+    staleTime: 1000 * 60,
+    gcTime: 1000 * 60 * 5,
+  });
+
+  const refreshIndexedFilesCount = () => {
+    queryClient.invalidateQueries({ queryKey: ["indexed-files-count"] });
+    queryClient.invalidateQueries({ queryKey: ["images-count"] });
   };
 
-  useEffect(() => {
-    fetchIndexedFilesCount();
-  }, []);
-
-  useEffect(() => {
-    if (scanDone) {
-      fetchIndexedFilesCount();
+  const handleNavigateHome = () => {
+    if (pathname !== "/home") {
+      router.push("/home");
     }
-  }, [scanDone]);
+  };
 
   useEffect(() => {
     let handler: any;
@@ -88,25 +101,16 @@ const Sidebar = () => {
     setCurrentScanFile("");
   };
 
-  useEffect(() => {
-    if (pathname === "/") {
-      setActiveTab("home");
-    } else {
-      setActiveTab(pathname.slice(1));
-    }
-  }, [pathname]);
-
-  const views = [
-    { id: "home", label: "Chat", icon: MessageSquare, path: "/" },
+  const views: SidebarItemConfig[] = [
+    { id: "home", label: "Chat", icon: MessageSquare, path: "/home" },
     { id: "timeline", label: "Timeline", icon: Calendar, path: "/timeline" },
-    { id: "graph", label: "Knowledge Graph", icon: Share2, path: "/graph" },
   ];
 
-  const memoryTypes = [
-    { id: "files", label: "Files", icon: FileText, count: indexedFilesCount },
-    { id: "notes", label: "Notes", icon: StickyNote, count: 1205 },
-    { id: "voice", label: "Voice Memos", icon: Mic, count: 85 },
-    { id: "images", label: "Images", icon: ImageIcon, count: 310 },
+  const memoryTypes: SidebarItemConfig[] = [
+    { id: "files", label: "Files", icon: FileText, count: indexedFilesCount, path: "/files" },
+    { id: "notes", label: "Notes", icon: StickyNote, disabled: true },
+    { id: "voice", label: "Voice Memos", icon: Mic, disabled: true },
+    { id: "images", label: "Images", icon: ImageIcon, count: imagesCount, path: "/images" },
   ];
 
   const requestDesktopAccess = async () => {
@@ -122,17 +126,18 @@ const Sidebar = () => {
       const result = await window.electronAPI.files.getDesktopFiles();
 
       if (!result || result.canceled) {
-        // User dismissed the folder picker — just close
+        // User dismissed the folder picker.
         setScanProgress(null);
         setCurrentScanFile("");
         return;
       }
 
       console.log(
-        `[BrainOS] Import complete — scanned: ${result.scanned}, failed: ${result.failed}, root: ${result.root}`
+        `[BrainOS] Import complete - scanned: ${result.scanned}, failed: ${result.failed}, root: ${result.root}`
       );
       setScanProgress(100);
       setScanDone(true);
+      refreshIndexedFilesCount();
     } catch (error) {
       console.error("Sync Error:", error);
       setScanProgress(null);
@@ -142,8 +147,7 @@ const Sidebar = () => {
     }
   };
 
-  const handleRedirect = (id: string, path: string) => {
-    setActiveTab(id);
+  const handleRedirect = (path: string) => {
     router.push(path);
   };
 
@@ -166,7 +170,10 @@ const Sidebar = () => {
 
       {/* New Query */}
       <div className="px-4 pb-6">
-        <button className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-950/20 py-2.5 text-sm font-medium text-cyan-400 transition-all hover:bg-cyan-950/40 active:scale-95">
+        <button
+          onClick={handleNavigateHome}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-950/20 py-2.5 text-sm font-medium text-cyan-400 transition-all hover:bg-cyan-950/40 active:scale-95"
+        >
           <Plus size={16} strokeWidth={2.5} />
           New Query
         </button>
@@ -185,7 +192,10 @@ const Sidebar = () => {
                 icon={item.icon}
                 label={item.label}
                 isActive={activeTab === item.id}
-                onClick={() => handleRedirect(item.id, item.path)}
+                disabled={item.disabled}
+                onClick={() => {
+                  if (item.path) handleRedirect(item.path);
+                }}
               />
             ))}
           </div>
@@ -203,7 +213,10 @@ const Sidebar = () => {
                 label={item.label}
                 count={item.count}
                 isActive={activeTab === item.id}
-                onClick={() => handleRedirect(item.id, `/${item.id}`)}
+                disabled={item.disabled}
+                onClick={() => {
+                  if (item.path) handleRedirect(item.path);
+                }}
               />
             ))}
           </div>
@@ -304,13 +317,17 @@ const SidebarItem = ({
   count,
   isActive,
   onClick,
+  disabled = false,
 }: SidebarItemProps) => (
   <button
     onClick={onClick}
+    disabled={disabled}
     className={cn(
       "flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-all group",
       isActive
         ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/10"
+        : disabled
+          ? "text-zinc-700 cursor-not-allowed"
         : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
     )}
   >
@@ -318,7 +335,11 @@ const SidebarItem = ({
       <Icon
         size={18}
         className={cn(
-          isActive ? "text-cyan-400" : "text-zinc-600 group-hover:text-zinc-400"
+          isActive
+            ? "text-cyan-400"
+            : disabled
+              ? "text-zinc-800"
+              : "text-zinc-600 group-hover:text-zinc-400"
         )}
       />
       {label}
@@ -338,6 +359,16 @@ type SidebarItemProps = {
   count?: number;
   isActive: boolean;
   onClick: () => void;
+  disabled?: boolean;
+};
+
+type SidebarItemConfig = {
+  id: string;
+  label: string;
+  icon: React.ElementType;
+  path?: string;
+  count?: number;
+  disabled?: boolean;
 };
 
 export default Sidebar;

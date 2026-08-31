@@ -130,6 +130,54 @@ export const getAllSessions = () => {
     return stmt.all();
 }
 
+export const getMemoryTimelineEntries = () => {
+    const stmt = db.prepare(`
+        SELECT
+            'chunk' AS source,
+            session_id || ':' || chunk_index AS id,
+            session_id,
+            chunk_index,
+            started_at,
+            ended_at,
+            duration_ms,
+            type,
+            dominant_app,
+            dominant_dir,
+            title,
+            summary,
+            importance,
+            'processed' AS status
+        FROM session_chunks
+
+        UNION ALL
+
+        SELECT
+            'session' AS source,
+            s.id AS id,
+            s.id AS session_id,
+            NULL AS chunk_index,
+            s.started_at,
+            s.ended_at,
+            s.duration_ms,
+            s.session_type AS type,
+            s.dominant_app,
+            s.dominant_dir,
+            s.title,
+            s.summary,
+            s.importance,
+            s.status
+        FROM sessions s
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM session_chunks sc
+            WHERE sc.session_id = s.id
+        )
+
+        ORDER BY started_at DESC
+    `);
+    return stmt.all();
+}
+
 
 // Ensure clean shutdown
 process.on("exit", () => db.close());

@@ -225,3 +225,23 @@ export const getIndexedFilesCount = () => {
     const row = db.prepare(`SELECT COUNT(*) as count FROM fs_nodes WHERE index_status = 'indexed' AND is_deleted = 0`).get();
     return row ? row.count : 0;
 }
+
+export const getImages = () => {
+    const select = db.prepare(`
+        SELECT *
+        FROM fs_nodes
+        WHERE extension IN ('.png', '.jpg', '.jpeg') AND is_deleted = 0
+        ORDER BY created_ts DESC
+    `);
+    return select.all();
+}
+
+export const getImagesCount = () => {
+    const row = db.prepare(`
+        SELECT COUNT(*) as count
+        FROM fs_nodes
+        WHERE extension IN ('.png', '.jpg', '.jpeg') AND is_deleted = 0
+    `).get();
+    return row ? row.count : 0;
+}
+

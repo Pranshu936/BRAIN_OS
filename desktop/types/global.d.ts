@@ -44,6 +44,25 @@ type session = {
   title: string,
 }
 
+type TimelineItem = {
+  id: string
+  title: string
+  time: string
+  timestamp: string
+  description: string
+  iconKey: "coding" | "browsing" | "writing" | "mixed" | string
+  iconBg: string
+  type?: "pdf" | "doc" | string
+  footer?: string
+  isActive?: boolean
+  previews?: string[]
+}
+
+type TimelineGroup = {
+  label: string
+  items: TimelineItem[]
+}
+
 export type AppSearchResponse = {
   id: string;
   name: string;
@@ -122,6 +141,8 @@ declare global {
         getAllNodes: () => Promise<{ success: boolean, nodes?: any[], error?: string }>
         getNodeDetails: (nodeId: string) => Promise<{ success: boolean, details?: any, error?: string }>
         getIndexedFilesCount: () => Promise<{ success: boolean, count?: number, error?: string }>
+        getImages: () => Promise<{ success: boolean, images?: any[], error?: string }>
+        getImagesCount: () => Promise<{ success: boolean, count?: number, error?: string }>
       }
 
       // =========================
@@ -167,7 +188,7 @@ declare global {
       // Session
       // =========================
       sessions: {
-        getAll: () => Promise<{ success: boolean, data: session[], error?: string }>
+        memoryTimeline: () => Promise<{ success: boolean, data: TimelineGroup[] | null, error?: string }>
       }
 
       // =========================

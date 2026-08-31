@@ -322,14 +322,13 @@ async function generateAnswer(plan, confidence, candidates) {
     const context = buildAnswerContext(plan, confidence, candidates, refIndex, brief);
 
     try {
-        const res = await backendRequest("/file-system/answer", "POST", {
-            system: ANSWER_SYSTEM_PROMPT,
-            message: context,
+        const res = await backendRequest("/brain/answer", "POST", {
+            data: context,
         });
 
         if (res.ok) {
             const raw = await res.json();
-            const text = raw.answer ?? raw.text ?? "";
+            const text = raw.response ?? "";
             const parsed = parseAnswerJson(text);
             if (parsed) {
                 // Attach the full reference index built here — LLM only writes ref keys,
@@ -344,65 +343,6 @@ async function generateAnswer(plan, confidence, candidates) {
 
     return buildLocalAnswer(plan, confidence, candidates, refIndex, brief);
 }
-
-/**
- * System prompt for the answer LLM.
- * Must return ONLY the JSON answer payload — no prose, no fences.
- */
-const ANSWER_SYSTEM_PROMPT = `
-You are BrainOS, a personal AI memory assistant. You answer questions about
-the user's own files, coding sessions, terminal activity, and browser history.
-
-You will receive a JSON block with:
-- query, intent, response_mode ("detailed" or "brief"), time_range
-- references: a numbered map of every retrieved item, keyed "ref:1", "ref:2", ...
-- files with summaries and content passages
-- sessions with titles and summaries
-- terminal commands
-- browser events
-
-YOUR OUTPUT must be a single JSON object in this exact shape — no preamble, no fences:
-
-{
-  "response_type": "detailed" | "brief",
-  "paragraphs": [
-    {
-      "text": "Flowing prose paragraph. Cite specific facts inline using [ref:N] immediately after the claim. Example: 'You were editing the auth module [ref:3] and ran the migration script [ref:7] around 3pm.'",
-      "refs": ["ref:3", "ref:7"]
-    }
-  ],
-  "references": {},
-  "confidence": "high" | "medium" | "low",
-  "empty": false
-}
-
-CITATION RULES:
-- Place [ref:N] inline, immediately after the specific fact it supports.
-  Example: "You opened auth.ts [ref:2] and ran npm install [ref:5]."
-- At the end of each paragraph, the "refs" array must list every ref used
-  in that paragraph — these drive the paragraph-footer chips in the UI.
-- Only cite ref keys that exist in the provided references map. Never invent refs.
-- Every retrieved item should be cited at least once across the response.
-  Do not silently ignore retrieved data.
-- Do not repeat the same ref more than twice in the entire response.
-
-PROSE RULES:
-- Write in second person ("You were working on...", "It looks like you...").
-- detailed mode: 3–5 paragraphs, each covering a distinct aspect of the answer
-  (what was worked on, which files changed, what commands were run, what was browsed).
-  Each paragraph should be 2–5 sentences.
-- brief mode: 1–2 paragraphs maximum, only the most important facts, fewer refs.
-- Never use bullet points, lists, or headers inside paragraph text.
-- Do not reproduce file paths or commands verbatim in prose — refer to them
-  naturally ("the auth module", "the migration script") and let the ref chip
-  carry the exact detail.
-- If evidence is sparse or confidence is low, say so honestly in the first paragraph.
-
-OUTPUT RULES:
-- "references" in your output must be an empty object {} — the backend fills it.
-- "response_type" must match the response_mode you were given.
-- Return ONLY the JSON. No markdown, no explanation, no code fences.
-`.trim();
 
 /**
  * Serialise context for the answer LLM.
