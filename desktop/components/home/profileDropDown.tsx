@@ -38,7 +38,7 @@ export function ProfileDropDown({ user, loading }: ProfileDropDownProps) {
                 <div className="flex cursor-pointer items-center gap-3 pl-2 border-l border-[#27272A] hover:opacity-80 transition-opacity">
                     <div className="text-right hidden sm:block">
                         <p className="text-sm font-medium text-zinc-100 leading-none">
-                            {loading ? "Initializing..." : user?.name.toUpperCase() || "Guest Operator"}
+                            {loading ? "Initializing..." : user?.name?.toUpperCase() || "Guest Operator"}
                         </p>
                         <p className="text-[10px] mt-1 font-medium text-zinc-500 uppercase tracking-tight leading-none">
                             {loading ? "Syncing..." : user?.email || "Offline Mode"}

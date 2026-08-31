@@ -1,20 +1,13 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import {
-  Paperclip,
-  Image,
-  Mic,
   SendHorizontal,
-  X,
   FileText,
   Lightbulb,
   Brain,
   Sparkles,
   Loader2,
-  CheckCircle2,
 } from "lucide-react";
-import { Input } from "./ui/input";
-import { checkDocType } from "@/lib/docType";
 import { cn } from "@/lib/utils";
 
 interface SearchResult {
@@ -31,12 +24,10 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   results?: SearchResult[];
-  status?: "uploading" | "success" | "error";
   timestamp: Date;
 }
 
 export default function ChatInput() {
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [text, setText] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -51,95 +42,45 @@ export default function ChatInput() {
   }, [messages, isLoading]);
 
   const handleSend = async () => {
-    if (!text.trim() && !uploadedFile) return;
+    if (!text.trim()) return;
 
     const currentQuery = text;
-    const currentFile = uploadedFile;
 
     setText("");
-    setUploadedFile(null);
 
-    // 1. Add User Message
     const userMessage: Message = {
       id: Date.now().toString(),
       role: "user",
-      content: currentQuery || (currentFile ? `Uploaded file: ${currentFile.name}` : ""),
+      content: currentQuery,
       timestamp: new Date(),
     };
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
     try {
-      // 2. handle file upload
+      const data = await window.electronAPI.notes.search(currentQuery);
 
-      if (currentFile) {
+      if (!data.success) throw new Error(data.error);
 
-        const docType: string = await checkDocType(currentFile);
-        const fileContent = await readFileAsText(currentFile);
+      console.log("Data", data)
 
+      const assistantMessage: Message = {
+        id: (Date.now() + 2).toString(),
+        role: "assistant",
+        content: data.answer || (data.notes && data.notes.length > 0
+          ? `I found ${data.notes.length} relevant matches for your query.`
+          : "I couldn't find any close matches for that query."),
+        results: data.notes || [],
+        timestamp: new Date(),
+      };
 
-        if (docType === "image") {
-          console.log("Image is detected")
-          const token = localStorage.getItem("token"); // Assuming you store the JWT here
-          const formData = new FormData();
-          formData.append("image", currentFile);
-          // formData.append("type", docType);
-          const insertImage = await fetch("http://localhost:8000/api/v1/image/insert-image", {
-            method: "POST",
-            headers: {
-              ...(token ? { Authorization: `Bearer ${token}` } : {})
-            },
-            body: formData
-          });
-          if (!insertImage.ok) throw new Error("Failed to index image");
-        } else {
-          const insertRes = await window.electronAPI.notes.semanticInsert([
-            {
-              title: currentFile.name,
-              path: currentFile.name,
-              content: fileContent,
-            }
-          ]);
-
-          if (!insertRes.success) throw new Error(insertRes.message);
-        }
-
-        setMessages((prev) => [...prev, {
-          id: (Date.now() + 1).toString(),
-          role: "assistant",
-          content: `Successfully indexed "${currentFile.name}". It is now searchable.`,
-          status: "success",
-          timestamp: new Date(),
-        }]);
-      }
-
-      // 3. Handle Search (Only if text query exists)
-      if (currentQuery.trim()) {
-        const data = await window.electronAPI.notes.search(currentQuery);
-
-        if (!data.success) throw new Error(data.error);
-
-        console.log("Data", data)
-
-        const assistantMessage: Message = {
-          id: (Date.now() + 2).toString(),
-          role: "assistant",
-          content: data.answer || (data.notes && data.notes.length > 0
-            ? `I found ${data.notes.length} relevant matches for your query.`
-            : "I couldn't find any close matches for that query."),
-          results: data.notes || [],
-          timestamp: new Date(),
-        };
-
-        setMessages((prev) => [...prev, assistantMessage]);
-      }
+      setMessages((prev) => [...prev, assistantMessage]);
     } catch (err) {
       console.error(err);
       setMessages((prev) => [...prev, {
         id: (Date.now() + 3).toString(),
         role: "assistant",
         content: "Sorry, I encountered an error. Please make sure the backend is running.",
-        status: "error",
         timestamp: new Date(),
       }]);
     } finally {
@@ -156,15 +97,6 @@ export default function ChatInput() {
       console.error(`Failed to open file: ${filePath}`)
     }
   }
-
-  const readFileAsText = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsText(file);
-    });
-  };
 
   return (
     <main className="flex-1 flex flex-col relative bg-[#0a0c10]/50 backdrop-blur-md overflow-hidden font-sans">
@@ -187,7 +119,7 @@ export default function ChatInput() {
 
             <h2 className="text-5xl font-bold text-white mb-4 tracking-tight">Brain OS Chat</h2>
             <p className="text-zinc-500 text-lg mb-12 max-w-md font-light">
-              Upload files to index them or ask questions to search your memories.
+              Ask questions to search your memories.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-xl px-4">
@@ -214,7 +146,6 @@ export default function ChatInput() {
                   m.role === "user" ? "bg-cyan-500 text-[#050505] font-medium shadow-[0_0_20px_rgba(6,182,212,0.2)]" : "bg-white/[0.03] border border-white/10 text-zinc-100 backdrop-blur-md"
                 )}>
                   <div className="flex items-start gap-3">
-                    {m.status === "success" && <CheckCircle2 size={16} className="text-emerald-400 mt-1" />}
                     <p className="text-[15px] leading-relaxed">{m.content}</p>
                   </div>
                   {m.role === "assistant" && m.results && m.results.length > 0 && (
@@ -256,16 +187,6 @@ export default function ChatInput() {
       {/* Input Module */}
       <div className="absolute bottom-0 left-0 right-0 p-8 pointer-events-none">
         <div className="max-w-3xl mx-auto w-full pointer-events-auto">
-          {uploadedFile && (
-            <div className="flex items-center justify-between rounded-xl border border-cyan-500/20 bg-cyan-950/20 px-4 py-2 mb-3">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-cyan-400" />
-                <span className="text-xs text-white truncate max-w-[200px]">{uploadedFile.name}</span>
-              </div>
-              <button onClick={() => setUploadedFile(null)} className="text-zinc-500 hover:text-white"><X size={14} /></button>
-            </div>
-          )}
-
           <div className="rounded-[24px] border border-white/10 bg-[#12141a]/90 backdrop-blur-3xl p-4 pl-6 shadow-2xl relative overflow-hidden group">
             {/* Input Inner Glow */}
             <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/[0.02] to-transparent pointer-events-none" />
@@ -280,34 +201,12 @@ export default function ChatInput() {
             />
 
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
-              <div className="flex gap-5">
-                <FileInput
-                  id="file"
-                  accept=".txt,.md,.js,.ts,.tsx,.py,.c,.cpp,.h,.json"
-                  icon={<Paperclip className="h-4 w-4" />}
-                  label="Upload Text"
-                  onSelect={setUploadedFile}
-                />
-                <FileInput
-                  id="image"
-                  accept="image/*"
-                  icon={<Image className="h-4 w-4" />}
-                  label="Image"
-                  onSelect={setUploadedFile}
-                />
-                <FileInput
-                  id="audio"
-                  accept="audio/*"
-                  icon={<Mic className="h-4 w-4" />}
-                  label="Voice"
-                  onSelect={setUploadedFile}
-                />
-              </div>
+              <div />
 
               <div className="flex items-center gap-4">
                 <button
                   onClick={() => handleSend()}
-                  disabled={(!text.trim() && !uploadedFile) || isLoading}
+                  disabled={!text.trim() || isLoading}
                   className="h-10 w-10 flex items-center justify-center rounded-xl bg-cyan-400 text-black hover:bg-cyan-300 transition-all disabled:opacity-20 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
                 >
                   <SendHorizontal size={18} />
@@ -318,37 +217,6 @@ export default function ChatInput() {
         </div>
       </div>
     </main>
-  );
-}
-
-/* ------------------ */
-/* Reusable File Btn  */
-/* ------------------ */
-function FileInput({
-  id,
-  accept,
-  icon,
-  label,
-  onSelect,
-}: {
-  id: string;
-  accept: string;
-  icon: React.ReactNode;
-  label: string;
-  onSelect: (file: File | null) => void;
-}) {
-  return (
-    <label className="cursor-pointer flex items-center gap-2 text-xs text-gray-400 hover:text-white transition-colors group">
-      <span className="group-hover:text-cyan-500 transition-colors">{icon}</span>
-      {label}
-      <Input
-        id={id}
-        type="file"
-        accept={accept}
-        className="hidden"
-        onChange={(e) => onSelect(e.target.files?.[0] || null)}
-      />
-    </label>
   );
 }
 

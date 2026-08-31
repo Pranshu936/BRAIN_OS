@@ -1,6 +1,5 @@
 import { ipcMain } from "electron";
 import Store from "electron-store";
-import keytar from "keytar";
 import { backendRequest } from "../../lib/BackendRequest.js";
 import { startGoogleAuth } from "../Oauth/googleAuth.js"
 
@@ -23,7 +22,7 @@ export function registerAuthIPC() {
             return { success: false };
         }
 
-        return { success: true, user };
+        return { success: true, user, token: store.get("auth_token") };
     });
 
     //ME
@@ -37,14 +36,14 @@ export function registerAuthIPC() {
             }
 
             const userData = {
-                id: res.id,
-                email: res.email,
-                name: res.name
+                id: res.user.id,
+                email: res.user.email,
+                name: res.user.name
             }
 
             store.set("user", userData);
 
-            return { success: true };
+            return { success: true, user: userData };
 
         } catch (error) {
             return { success: false, error: error.message };
@@ -72,7 +71,7 @@ export function registerAuthIPC() {
             return { success: false, error: res.message };
         }
 
-        await keytar.setPassword(SERVICE, "auth_token", res.token);
+        store.set("auth_token", res.token);
 
         return { success: true, token: res.token };
     });
@@ -89,7 +88,7 @@ export function registerAuthIPC() {
     //LOGOUT
     ipcMain.handle("auth:clear", async () => {
         store.delete("user");
-        await keytar.deletePassword(SERVICE, "auth_token");
+        store.delete("auth_token");
 
         return { success: true };
     });

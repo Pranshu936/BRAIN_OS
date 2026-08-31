@@ -1,14 +1,13 @@
-import keytar from "keytar";
+import Store from "electron-store";
 
-const SERVICE = "BRAIN_OS";
+const store = new Store();
 
-async function getAuthToken() {
-    const token = await keytar.getPassword(SERVICE, "auth_token");
-    return token;
+function getAuthToken() {
+    return store.get("auth_token");
 }
 
 export async function backendRequest(endpoint, method, data) {
-    const token = await getAuthToken();
+    const token = getAuthToken();
     const headers = {
         "Content-Type": "application/json"
     }
@@ -24,7 +23,7 @@ export async function backendRequest(endpoint, method, data) {
 }
 
 export async function backendFormRequest(endpoint, method, formData) {
-    const token = await getAuthToken();
+    const token = getAuthToken();
     const headers = {}
     if (token) {
         headers.Authorization = `Bearer ${token}`;

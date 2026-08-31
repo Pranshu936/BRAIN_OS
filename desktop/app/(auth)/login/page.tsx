@@ -26,8 +26,6 @@ const LoginPage = () => {
                 throw new Error(res.error || "Login failed");
             }
 
-            localStorage.setItem("token", res.token || "");
-
             setStatusMsg("Identity Verified. Synchronizing...");
 
             const meRes = await window.electronAPI.auth.me();

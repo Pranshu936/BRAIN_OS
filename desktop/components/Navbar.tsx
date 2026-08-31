@@ -12,19 +12,35 @@ const Navbar = () => {
   const [user, setUser] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const getUser = async () => {
-    try {
-      const data = await window.electronAPI.user.get();
-      setUser(data.user!);
-    } catch (error) {
-      console.error("Failed to fetch user:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    getUser();
+    let isMounted = true;
+
+    async function fetchUser() {
+      try {
+        // Fetch fresh user data from API
+        const meRes = await window.electronAPI.auth.me();
+        if (meRes.success && meRes.user) {
+          if (isMounted) setUser(meRes.user);
+          return;
+        }
+        
+        // Fallback to store if /me fails
+        const data = await window.electronAPI.user.get();
+        if (data?.success && data.user) {
+          if (isMounted) setUser(data.user);
+        }
+      } catch (error) {
+        console.error("Failed to fetch user:", error);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    fetchUser();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (
