@@ -3,7 +3,7 @@ import logging
 from groq import Groq
 
 from app.core.config import settings
-from app.schemas.file_system import QueryAnswerRequest
+from app.schemas.brain import QueryAnswerRequest
 from app.prompts.file_system_answer import file_system_answer_prompt
 
 logger = logging.getLogger(__name__)

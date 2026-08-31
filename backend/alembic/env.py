@@ -27,8 +27,6 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 # ---------------------------------------------------------------------------
 from app.core.database import Base   # noqa: F401  – registers the metadata
 import app.models.user               # noqa: F401
-import app.models.note               # noqa: F401
-import app.models.context            # noqa: F401
 
 # ---------------------------------------------------------------------------
 # Alembic Config
