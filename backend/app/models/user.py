@@ -17,7 +17,3 @@ class User(Base):
     name = Column(String, nullable=False)
     profile = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    notes = relationship("Note", back_populates="user", cascade="all, delete-orphan")
-    browser_contexts = relationship("BrowserContext", back_populates="user", cascade="all, delete-orphan")
-    terminal_contexts = relationship("TerminalContext", back_populates="user", cascade="all, delete-orphan")
