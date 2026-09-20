@@ -10,6 +10,7 @@ from app.core.errorState import ErrorState
 from app.schemas.brain import (
     PlanRequest,
     AnswerRequest,
+    UpdateRequest,
     QueryAnswerRequest,
 )
 from app.prompts.file_system_planner import file_system_planner_prompt
@@ -87,19 +88,92 @@ async def brain_plan(req: PlanRequest):
 # ── /answer ───────────────────────────────────────────────────────────────────
 
 
+@router.post("/update")
+async def brain_update(req: UpdateRequest):
+    """Ingestion endpoint for updating RAG memories synchronously."""
+    from app.services.rag.memory.tasks import process_message_task
+    from functools import partial
+    from asyncio import get_event_loop
+    from app.core.rag_database import get_sqlite
+    import uuid
+    
+    try:
+        # Save the user's message to the DB first
+        conn = await get_sqlite()
+        try:
+            # Ensure the chat exists
+            await conn.execute("INSERT OR IGNORE INTO chats (id, user_id, title) VALUES (?, ?, ?)", (req.chat_id, req.user_id, "New Chat"))
+            # Save the user message
+            await conn.execute("INSERT INTO messages (id, chat_id, role, content) VALUES (?, ?, 'user', ?)", (str(uuid.uuid4()), req.chat_id, req.message))
+            await conn.commit()
+        finally:
+            await conn.close()
+
+        # Run the celery task synchronously in an executor so we don't freeze the FastAPI event loop
+        loop = get_event_loop()
+        await loop.run_in_executor(
+            None, 
+            partial(process_message_task, req.message, str(req.user_id), str(req.chat_id))
+        )
+        
+        success_res = ErrorState(
+            success=True,
+            message="Update processed successfully",
+            status_code=200
+        )
+        return JSONResponse(status_code=200, content=success_res.to_dict())
+    except Exception as e:
+        logger.error("[brain/update] Failed to process memory: %s", e)
+        error_res = ErrorState(success=False, message="Update failed", status_code=500, details=str(e))
+        return JSONResponse(status_code=500, content=error_res.to_dict())
+
+
 @router.post("/answer")
 async def brain_answer(req: AnswerRequest):
-    """Generate a natural-language answer from retrieved context data."""
+    """Generate a natural-language answer from retrieved context data AND python memories."""
     try:
         from groq import Groq
+        from uuid import UUID
+        from app.services.rag.memory.retrieval import retrieve_context
+        from app.core.rag_database import get_sqlite
+        import uuid
 
         if not settings.GROQ_API_KEY:
-            error_res = ErrorState(
-                success=False,
-                message="GROQ_API_KEY is not configured",
-                status_code=500,
-            )
+            error_res = ErrorState(success=False, message="GROQ_API_KEY is not configured", status_code=500)
             return JSONResponse(status_code=500, content=error_res.to_dict())
+
+        # Detect old format (JS sends { data: "..." }) vs new format ({ user_id, chat_id, prompt, context })
+        is_old_format = req.data is not None and req.prompt is None
+
+        if is_old_format:
+            # Old JS frontend: no memory enrichment, just pass data straight to LLM
+            llm_input = req.data
+        else:
+            # New format: enrich with permanent memories
+            memory_block = ""
+            if req.user_id and req.chat_id:
+                try:
+                    memories = await retrieve_context(req.prompt, UUID(req.user_id), UUID(req.chat_id))
+                    
+                    memory_block = "--- USER PERMANENT MEMORIES ---\n"
+                    if memories["global_facts"]:
+                        memory_block += "Global Facts:\n" + "\n".join([f"- {f['content']}" for f in memories["global_facts"]]) + "\n"
+                    if memories["chat_facts"]:
+                        memory_block += "Chat-Specific Facts:\n" + "\n".join([f"- {f['content']}" for f in memories["chat_facts"]]) + "\n"
+                    if memories["episodes"]:
+                        memory_block += "Timeline Events:\n" + "\n".join([f"- {f['content']}" for f in memories["episodes"]]) + "\n"
+                        
+                    wm = memories["working_memory"]
+                    if wm:
+                        memory_block += f"Current Task: {wm.get('active_task', 'None')}\n"
+                        
+                except Exception as e:
+                    logger.error(f"Failed to fetch memories: {e}")
+                    memory_block = ""
+
+            fs_context = req.context or ""
+            merged_context = memory_block + "\n\n--- FILE SYSTEM CONTEXT ---\n" + fs_context
+            llm_input = f"Context:\n{merged_context}\n\nQuestion: {req.prompt}"
 
         def _call():
             client = Groq(api_key=settings.GROQ_API_KEY)
@@ -107,7 +181,7 @@ async def brain_answer(req: AnswerRequest):
                 model=settings.GROQ_MODEL,
                 messages=[
                     {"role": "system", "content": file_system_answer_prompt},
-                    {"role": "user", "content": req.data},
+                    {"role": "user", "content": llm_input},
                 ],
                 temperature=0.15,
                 max_tokens=2048,
@@ -119,28 +193,22 @@ async def brain_answer(req: AnswerRequest):
             text = await loop.run_in_executor(None, partial(_call))
         except Exception as e:
             logger.error("[brain/answer] LLM call failed: %s", e)
-            error_res = ErrorState(
-                success=False,
-                message="LLM call failed",
-                status_code=502,
-                details=str(e),
-            )
+            error_res = ErrorState(success=False, message="LLM call failed", status_code=502, details=str(e))
             return JSONResponse(status_code=502, content=error_res.to_dict())
 
-        success_res = ErrorState(
-            success=True,
-            message="Answer generated successfully",
-            status_code=200,
-            response=text,
-        )
+        # Save AI's response to the messages table so context is retained
+        if not is_old_format and req.chat_id:
+            conn = await get_sqlite()
+            try:
+                await conn.execute("INSERT INTO messages (id, chat_id, role, content) VALUES (?, ?, 'assistant', ?)", (str(uuid.uuid4()), req.chat_id, text))
+                await conn.commit()
+            finally:
+                await conn.close()
+
+        success_res = ErrorState(success=True, message="Answer generated successfully", status_code=200, response=text)
         return JSONResponse(status_code=200, content=success_res.to_dict())
     except Exception as e:
-        error_res = ErrorState(
-            success=False,
-            message="An unexpected error occurred",
-            status_code=500,
-            details=str(e),
-        )
+        error_res = ErrorState(success=False, message="An unexpected error occurred", status_code=500, details=str(e))
         return JSONResponse(status_code=500, content=error_res.to_dict())
 
 

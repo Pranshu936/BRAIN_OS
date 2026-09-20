@@ -63,7 +63,10 @@ const Sidebar = () => {
     queryClient.invalidateQueries({ queryKey: ["images-count"] });
   };
 
-  const handleNavigateHome = () => {
+  const handleNavigateHome = async () => {
+    if (window.electronAPI?.search?.newChat) {
+      await window.electronAPI.search.newChat();
+    }
     if (pathname !== "/home") {
       router.push("/home");
     }

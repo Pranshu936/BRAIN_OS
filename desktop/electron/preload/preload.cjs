@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   search: {
     query: (query) => ipcRenderer.invoke("search:query", { query }),
+    newChat: () => ipcRenderer.invoke("search:new-chat"),
   },
 
   shell: {
