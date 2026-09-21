@@ -11,7 +11,19 @@ class PlanResponse(BaseModel):
 
 
 class AnswerRequest(BaseModel):
-    data: str
+    # Old format (from existing JS frontend)
+    data: Optional[str] = None
+    # New format (for memory-enriched answers)
+    user_id: Optional[str] = None
+    chat_id: Optional[str] = None
+    prompt: Optional[str] = None
+    context: Optional[str] = None
+
+
+class UpdateRequest(BaseModel):
+    user_id: str
+    chat_id: str
+    message: str
 
 
 class AnswerResponse(BaseModel):

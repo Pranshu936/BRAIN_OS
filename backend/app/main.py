@@ -8,7 +8,17 @@ from app.api.v1.image import router as image_router
 from app.api.v1.timeline import router as timeline_router
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI()
+
+from contextlib import asynccontextmanager
+from app.core.rag_database import init_db
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize the local SQLite and Chroma databases on startup
+    await init_db()
+    yield
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,5 +34,3 @@ app.include_router(file_system_router, prefix="/api/v1")
 app.include_router(brain_router, prefix="/api/v1")
 app.include_router(image_router, prefix="/api/v1")
 app.include_router(timeline_router, prefix="/api/v1")
-
-

@@ -6,8 +6,19 @@ import { backendRequest } from "../BackendRequest.js";
 import { loadSQLiteVec } from "../sqlite/loadSQLiteVec.js";
 import { planQuery, fallbackPlan } from "./planner.js";
 import { execute } from "./executor.js";
+import Store from "electron-store";
+import crypto from "crypto";
 
 // ---------------------------------------------------------------------------
+// Session State
+// ---------------------------------------------------------------------------
+const store = new Store();
+let _currentChatId = null;
+
+export function resetChatSession() {
+    _currentChatId = null;
+    console.log("[BrainOS] Chat session reset. A new chat_id will be generated on the next query.");
+}
 // Constants
 // ---------------------------------------------------------------------------
 const ANSWER_TOP_FILES = 5;        // Max files sent to the answer LLM
@@ -189,6 +200,24 @@ function refreshFts(db) {
  * @returns {Promise<PipelineResponse>}
  */
 export async function answerQuery(query) {
+    if (!_currentChatId) {
+        _currentChatId = crypto.randomUUID();
+    }
+    
+    // Ensure we have a persistent user_id. If not logged in, generate a permanent guest one.
+    let userId = store.get('user')?.id;
+    if (!userId) {
+        userId = crypto.randomUUID();
+        store.set('user', { id: userId, name: "Guest" });
+    }
+
+    // Fire the memory extraction to Python in the background
+    backendRequest("/brain/update", "POST", {
+        user_id: userId,
+        chat_id: _currentChatId,
+        message: query
+    }).catch(err => console.error("[BrainOS] Failed to update memory:", err));
+
     const db = openDb();
 
     try {
@@ -202,8 +231,8 @@ export async function answerQuery(query) {
         // Phase 2 — Executor (retrieval + fusion + hydration)
         const { candidates, confidence } = await execute(plan, db);
 
-        // Phase 3 — Answer LLM
-        const answer = await generateAnswer(plan, confidence, candidates);
+        // Phase 3 — Answer LLM (passing down IDs)
+        const answer = await generateAnswer(plan, confidence, candidates, userId, _currentChatId);
 
         return {
             success: true,
@@ -306,7 +335,7 @@ function buildReferenceIndex(candidates) {
  * Returns a structured AnswerPayload with cited prose paragraphs.
  * Falls back to a local deterministic payload on failure.
  */
-async function generateAnswer(plan, confidence, candidates) {
+async function generateAnswer(plan, confidence, candidates, userId, chatId) {
     const hasAnything =
         candidates.files.length > 0 ||
         candidates.sessions.length > 0 ||
@@ -323,7 +352,10 @@ async function generateAnswer(plan, confidence, candidates) {
 
     try {
         const res = await backendRequest("/brain/answer", "POST", {
-            data: context,
+            user_id: userId,
+            chat_id: chatId,
+            prompt: plan.original,
+            context: context
         });
 
         if (res.ok) {

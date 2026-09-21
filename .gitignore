@@ -65,3 +65,38 @@ AGENTS.md
 .agent/
 
 TODO.txt
+# Database & Local Storage
+backend/local_appdata/
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# App builds
+release/
+
+# IDE / OS
+.vscode/
+.idea/
+
+# Temp Scripts
+populate.py
+schema.py
+
+# Test scripts
+test_*.py
+test_*.js
+test_*.ts
+test_*.tsx
+*_test.py
+*_test.js
+*_test.ts
+*_test.tsx
+test.py
+test.js
+test.ts
+
+# RAG temporary test folder
+backend/app/services/rag/tests/

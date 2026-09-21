@@ -20,4 +20,17 @@ class Settings:
         self.GROQ_MODEL = os.getenv("GROQ_MODEL")
         self.QWEN_MODEL = os.getenv("QWEN_MODEL")
 
+        self.RAG_DATABASE_URL = os.getenv("RAG_DATABASE_URL")
+        self.RAG_REDIS_URL = os.getenv("RAG_REDIS_URL")
+        self.OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+        self.IMPORTANCE_THRESHOLD = float(os.getenv("IMPORTANCE_THRESHOLD", "0.4"))
+        self.CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
+        self.CONFLICT_THRESHOLD = float(os.getenv("CONFLICT_THRESHOLD", "0.85"))
+
+    @property
+    def llm_api_key(self) -> str:
+        return self.GAPI_KEY or self.OPENAI_API_KEY
+
 settings = Settings()
+
+

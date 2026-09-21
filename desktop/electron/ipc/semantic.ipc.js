@@ -1,7 +1,11 @@
 import { ipcMain, shell } from "electron";
-import { answerQuery } from "../../lib/ai_pipeline/pipeline.js";
+import { answerQuery, resetChatSession } from "../../lib/ai_pipeline/pipeline.js";
 
 export function registerSemanticIPC() {
+    ipcMain.handle("search:new-chat", () => {
+        resetChatSession();
+        return { success: true };
+    });
     ipcMain.handle("backend:semantic-search", async (_, query) => {
         try {
             return await answerQuery(query);
